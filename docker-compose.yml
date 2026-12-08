@@ -1,0 +1,21 @@
+services:
+  drops-miner:
+    build: .
+    container_name: drophound
+    restart: unless-stopped
+    init: true
+    environment:
+      # Password for the dashboard (any username works). CHANGE THIS.
+      DASHBOARD_PASSWORD: change-me-to-something-long
+      TZ: UTC
+    ports:
+      # Only reachable from the VPS itself; your website's reverse proxy forwards to it (see README).
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - miner-data:/data
+    # Chromium needs shared memory, and a cap keeps it from eating the whole VPS.
+    shm_size: "1gb"
+    mem_limit: "1500m"
+
+volumes:
+  miner-data:

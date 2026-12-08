@@ -1,0 +1,11 @@
+# Never commit: logins, tokens, passwords, browser profile
+data/
+.env
+*.log
+node_modules/
+
+# Local build and preview leftovers
+preview/
+ui-v2/
+ui-v3/
+public-index.backup-*.html

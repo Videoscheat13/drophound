@@ -1,0 +1,17 @@
+{
+  "name": "drops-miner",
+  "version": "1.0.0",
+  "description": "Self-hosted Twitch Drops miner with a web dashboard",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "playwright-core": "1.49.1"
+  }
+}

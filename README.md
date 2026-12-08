@@ -1,0 +1,116 @@
+# DropHound
+
+A self-hosted Twitch Drops miner for your VPS, with a web dashboard. A real Chromium browser in Docker watches drops-enabled streams for you (muted, lowest quality), and the miner picks the games and channels and claims your rewards.
+
+> **Heads-up:** automating drops goes against Twitch's Terms of Service, and parts of this use Twitch's undocumented internal API. Twitch can change things at any time and break it. Use it on your own account, at your own risk.
+
+## Why a real browser?
+
+Twitch no longer credits watch time or claims coming straight from API requests: it accepts them and throws them away. Only a real player in a real browser counts. So this miner has two halves:
+
+- **The miner** (lightweight API calls with your device login) finds campaigns, picks the game and channel, and tracks progress.
+- **The server browser** (Chromium on a virtual screen) plays the chosen stream and presses **Claim Now** on your drops inventory.
+
+## What you need
+
+- A VPS with Docker and the compose plugin. **x86-64 or ARM64**, at least **1.5 GB free RAM**.
+- Bandwidth for one 160p stream: roughly **0.3 GB an hour, about 200 GB a month** if it runs non-stop.
+
+## Install
+
+You need Docker with the compose plugin ([get Docker](https://docs.docker.com/engine/install/)).
+
+```bash
+# 1. Download DropHound
+git clone https://github.com/Videoscheat13/drophound.git
+cd drophound
+
+# 2. Set a dashboard password (any username works when you log in)
+nano docker-compose.yml        # change DASHBOARD_PASSWORD
+
+# 3. Build and start (the first build downloads Chromium and takes a few minutes)
+docker compose up -d --build
+docker compose logs -f         # Ctrl+C to stop following
+```
+
+## Opening the dashboard
+
+By default the dashboard only listens on the machine itself (`127.0.0.1:8080`), so nobody else can reach it. Pick one:
+
+- **On the same computer:** open http://localhost:8080
+- **From other devices at home (LAN):** in `docker-compose.yml`, change `"127.0.0.1:8080:8080"` to `"8080:8080"`, run `docker compose up -d`, then open `http://<the machine's IP>:8080`. Don't do this on a VPS that's open to the internet.
+- **On a VPS, through your website (recommended):** keep `127.0.0.1:8080` and let your web server forward to it over HTTPS.
+
+  Caddy, on its own subdomain:
+  ```
+  drops.yourdomain.com {
+      reverse_proxy 127.0.0.1:8080
+  }
+  ```
+  Caddy, under a path of your existing site (the dashboard works at a sub-path):
+  ```
+  yourdomain.com {
+      redir /drops /drops/
+      handle_path /drops/* {
+          reverse_proxy 127.0.0.1:8080
+      }
+      # …your existing site config…
+  }
+  ```
+  nginx:
+  ```nginx
+  location /drops/ {
+      proxy_pass http://127.0.0.1:8080/;   # trailing slash strips /drops
+  }
+  ```
+  Then `sudo systemctl reload caddy` or `sudo nginx -t && sudo systemctl reload nginx`.
+
+The dashboard uses HTTP Basic auth (any username plus your password), so serve it over **HTTPS only** when it's reachable from the internet. Caddy does that automatically; with nginx, use certbot.
+
+If port 8080 is already taken, change the left-hand port in `docker-compose.yml` (for example `127.0.0.1:8090:8080`).
+
+## First run (in the dashboard)
+
+1. **Log in with Twitch.** You get a code to enter at twitch.tv/activate. Twitch shows it as the Android TV app; that's expected.
+2. **Sign in the server browser.** In a browser where you're signed in to Twitch, press F12 and go to *Application → Cookies → https://www.twitch.tv*. Copy the `auth-token` value and paste it into the dashboard. It's checked against Twitch and must belong to the same account. Treat it like a password: it's stored only in the browser profile on your VPS. If you log out of Twitch everywhere, it stops working; paste a fresh one.
+3. **Add your games** under *Games to farm*, highest priority first. Twitch only tells apps about campaigns you've already started, so the miner finds new campaigns through the games on this list.
+
+The **Server browser** card shows a live screenshot of what the browser sees, which is handy for spotting problems. **Now watching** shows a green *Twitch is counting* tag once Twitch credits the minutes. That can take a few minutes after a channel switch.
+
+## How it behaves
+
+- Picks the active campaign you can earn, by your list order, then by the soonest end date. It switches channels if the streamer goes offline or changes game.
+- Campaigns marked **not linked** need your game account connected to Twitch first (use the link on the card). Twitch won't pay out rewards for them, so the miner skips them.
+- If Twitch isn't counting after 15 minutes, the miner skips that campaign for an hour and tries the next one.
+- **Pause** stops the browser completely, which frees its RAM.
+
+## Updating and troubleshooting
+
+```bash
+git pull && docker compose up -d --build   # update to the newest version
+docker compose restart
+docker compose down              # stop (keeps your data)
+docker compose down -v           # stop and wipe logins, settings and browser profile
+```
+
+- **"Sign in the server browser" keeps coming back:** the auth-token expired or was revoked. Paste a new one.
+- **The screenshot shows an error or a black player:** check `docker compose logs`, and make sure `shm_size` is still set in the compose file.
+- **"Twitch changed its API (PersistedQueryNotFound)":** copy the new hashes from `constants.py` in [DevilXD/TwitchDropsMiner](https://github.com/DevilXD/TwitchDropsMiner) into `OPS` in `src/twitch.js`, then rebuild.
+
+## Files
+
+| File | What it does |
+| --- | --- |
+| `src/browser.js` | The real Chromium: plays streams, clicks Claim Now, takes screenshots |
+| `src/miner.js` | Picks campaigns and channels, tracks progress, decides when to claim |
+| `src/twitch.js` | Twitch API client: device login, campaigns, inventory, streams |
+| `src/server.js` | Web server, dashboard password, JSON API |
+| `public/index.html` | The dashboard |
+
+Running it outside Docker (for testing): `npm install`, then `node src/server.js`. It uses Chrome or Edge if installed; set `CHROME_PATH` to use another Chromium build and `HEADLESS=true` to hide the window.
+
+## Credits and license
+
+DropHound is released under the [MIT License](LICENSE).
+
+Twitch's internal API operations and much of the know-how come from [DevilXD/TwitchDropsMiner](https://github.com/DevilXD/TwitchDropsMiner) (MIT License). Thanks to its authors.

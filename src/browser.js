@@ -1,0 +1,320 @@
+// A real Chromium that plays the stream. Twitch only credits watch time from a real
+// player, so this does the watching; everything else stays in the lightweight API client.
+import fs from 'node:fs';
+import path from 'node:path';
+import { chromium } from 'playwright-core';
+
+const CANDIDATES = [
+  process.env.CHROME_PATH,
+  '/usr/bin/chromium',
+  '/usr/bin/chromium-browser',
+  '/usr/bin/google-chrome',
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+];
+
+// Overlays that stop playback until clicked (mature-content warnings and similar).
+const GATE_BUTTONS = [
+  '[data-a-target="content-classification-gate-overlay-start-watching-button"]',
+  '[data-a-target="player-overlay-mature-accept"]',
+  '[data-a-target="player-overlay-click-handler"][aria-label*="Play" i]',
+];
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export class Browser {
+  constructor({ dataDir, log }) {
+    this.profile = path.join(dataDir, 'browser');
+    this.log = log;
+    this.ctx = null;
+    this.page = null;
+    this.channel = null;
+    this.loadedAt = 0;
+    this.lastTime = -1;
+    this.screenshot = null;
+    this.starting = null;
+    this.onEvent = null;          // (event) => void, for predictions / moments / points seen by the page
+    this.wsInfo = { sockets: 0, frames: 0, events: 0 };
+  }
+
+  /**
+   * The Twitch page itself subscribes to live events (predictions, moments, points) for the
+   * channel it shows. We only read those frames; nothing is sent.
+   */
+  /** Diagnostics: which kinds of frames arrive (host, message type, topic name), never their content. */
+  noteKind(url, raw) {
+    let k;
+    try {
+      const m = JSON.parse(raw);
+      const topic = m.data?.topic || m.notification?.subscription?.id || '';
+      let inner = '';
+      const text = m.data?.message || m.notification?.pubsub;
+      if (typeof text === 'string') { try { inner = JSON.parse(text).type || ''; } catch {} }
+      k = `${new URL(url).host} ${m.type || '?'} ${String(topic).replace(/[.\d]+$/, '')} ${inner}`.trim();
+    } catch { k = `${(() => { try { return new URL(url).host; } catch { return '?'; } })()} non-json`; }
+    const kinds = (this.wsInfo.kinds ||= {});
+    if (Object.keys(kinds).length < 40 || kinds[k]) kinds[k] = (kinds[k] || 0) + 1;
+  }
+
+  hookSockets(page) {
+    page.on('websocket', (ws) => {
+      this.wsInfo.sockets++;
+      ws.on('framereceived', (f) => {
+        this.wsInfo.frames++;
+        if (typeof f.payload !== 'string' || f.payload.length > 200_000) return;
+        this.noteKind(ws.url(), f.payload);
+        if (!/event-|moment|points-earned|claim-available|drop-progress|drop-claim/.test(f.payload)) return;
+        for (const ev of parseFrame(f.payload)) {
+          this.wsInfo.events++;
+          try { this.onEvent?.(ev); } catch {}
+        }
+      });
+    });
+  }
+
+  get running() { return !!this.ctx; }
+
+  executable() {
+    const found = CANDIDATES.find((p) => p && fs.existsSync(p));
+    if (!found) throw new Error('No Chromium/Chrome found. Set CHROME_PATH to its executable.');
+    return found;
+  }
+
+  async start() {
+    if (this.ctx) return;
+    if (this.starting) return this.starting;
+    this.starting = (async () => {
+      fs.mkdirSync(this.profile, { recursive: true });
+      // A restarted container has a new hostname, so Chromium would treat the old lock as
+      // "profile in use on another computer" and refuse to start. Only we use this profile.
+      for (const f of ['SingletonLock', 'SingletonCookie', 'SingletonSocket']) {
+        try { fs.rmSync(path.join(this.profile, f), { force: true }); } catch {}
+      }
+      const ctx = await chromium.launchPersistentContext(this.profile, {
+        executablePath: this.executable(),
+        headless: process.env.HEADLESS === 'true',
+        viewport: { width: 1280, height: 720 },
+        args: [
+          '--mute-audio',
+          '--autoplay-policy=no-user-gesture-required',
+          '--no-first-run',
+          '--no-default-browser-check',
+          '--disable-dev-shm-usage',
+          '--disable-background-timer-throttling',
+          '--disable-renderer-backgrounding',
+          '--disable-backgrounding-occluded-windows',
+        ],
+      });
+      // Lowest quality to save bandwidth and CPU; skip the mature-content prompt.
+      await ctx.addInitScript(() => {
+        try {
+          localStorage.setItem('video-quality', JSON.stringify({ default: '160p30' }));
+          localStorage.setItem('mature', 'true');
+        } catch {}
+      });
+      ctx.on('close', () => { this.ctx = null; this.page = null; this.channel = null; });
+      this.ctx = ctx;
+      this.page = ctx.pages()[0] || (await ctx.newPage());
+      this.hookSockets(this.page);
+      this.log('Server browser started');
+    })();
+    try { await this.starting; } finally { this.starting = null; }
+  }
+
+  async stop() {
+    const ctx = this.ctx;
+    this.ctx = null;
+    this.page = null;
+    this.channel = null;
+    if (ctx) {
+      await ctx.close().catch(() => {});
+      this.log('Server browser stopped');
+    }
+  }
+
+  /** Signs the browser in by setting Twitch's auth-token cookie (pasted by the user). */
+  async setAuthToken(token) {
+    await this.start();
+    await this.ctx.clearCookies();
+    await this.ctx.addCookies([{
+      name: 'auth-token',
+      value: token,
+      domain: '.twitch.tv',
+      path: '/',
+      secure: true,
+      sameSite: 'Lax',
+      expires: Math.floor(Date.now() / 1000) + 365 * 86400,
+    }]);
+    this.channel = null;
+  }
+
+  async signOut() {
+    await this.start();
+    await this.ctx.clearCookies();
+    await this.page.goto('about:blank').catch(() => {});
+    this.channel = null;
+  }
+
+  async hasAuthCookie() {
+    await this.start();
+    return (await this.ctx.cookies('https://www.twitch.tv')).some((c) => c.name === 'auth-token' && c.value);
+  }
+
+  /**
+   * Keeps the channel open and playing. Returns { playing, loading, signedIn, note }.
+   * Call it every ~20 s.
+   */
+  async watch(login, { chests = true } = {}) {
+    await this.start();
+    const page = this.page;
+    if (this.channel !== login || !page.url().toLowerCase().includes(`twitch.tv/${login.toLowerCase()}`)) {
+      await page.goto(`https://www.twitch.tv/${encodeURIComponent(login)}`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+      this.channel = login;
+      this.loadedAt = Date.now();
+      this.lastTime = -1;
+    }
+    for (const sel of GATE_BUTTONS) {
+      const btn = page.locator(sel).first();
+      if (await btn.isVisible().catch(() => false)) await btn.click({ timeout: 3000 }).catch(() => {});
+    }
+    await this.rejectCookies(page);
+
+    // Channel points: the bonus chest appears every ~15 min of watching.
+    let chestClaimed = false;
+    if (chests) {
+      const chest = page.locator('.community-points-summary button[aria-label*="Claim Bonus" i], button[aria-label="Claim Bonus"]').first();
+      if (await chest.isVisible().catch(() => false)) {
+        chestClaimed = await chest.click({ timeout: 3000 }).then(() => true).catch(() => false);
+      }
+    }
+
+    const v = await page.evaluate(() => {
+      const video = document.querySelector('video');
+      const signedOut = !!document.querySelector('[data-a-target="login-button"]');
+      const points = document.querySelector('[data-test-selector="copo-balance-string"]')?.textContent?.trim() || null;
+      if (!video) return { found: false, signedOut, points };
+      if (video.paused) video.play().catch(() => {});
+      return { found: true, signedOut, points, t: video.currentTime, paused: video.paused };
+    }).catch(() => ({ found: false, signedOut: false, points: null }));
+
+    await this.capture();
+    const loading = Date.now() - this.loadedAt < 45_000;
+    const base = { loading, signedIn: !v.signedOut, points: v.points, chestClaimed };
+    if (!v.found) return { ...base, playing: false, note: 'no video player on the page' };
+    const playing = v.t > this.lastTime && !v.paused;
+    this.lastTime = v.t;
+    return { ...base, playing, note: playing ? '' : 'video is not playing' };
+  }
+
+  /**
+   * Reads the full drop campaign list the way twitch.tv/drops/campaigns loads it.
+   * Twitch hides this list from app clients, but the real site gets it.
+   */
+  async fetchCampaignList() {
+    await this.start();
+    const page = await this.ctx.newPage();
+    // The page sends many batched GQL calls; take the campaign list from whichever answer carries it.
+    const ops = new Set();
+    let found = null;
+    let blocked = null;
+    let done;
+    const ready = new Promise((r) => { done = r; });
+    page.on('response', async (r) => {
+      if (found || !r.url().startsWith('https://gql.twitch.tv/gql')) return;
+      try {
+        const reqs = [].concat(JSON.parse(r.request().postData() || '[]'));
+        for (const q of reqs) if (q?.operationName) ops.add(q.operationName);
+        const parts = [].concat(await r.json());
+        const i = reqs.findIndex((q) => q?.operationName === 'ViewerDropsDashboard');
+        if (i >= 0 && !Array.isArray(parts[i]?.data?.currentUser?.dropCampaigns)) {
+          const code = parts[i]?.errors?.[0]?.extensions?.code || parts[i]?.errors?.[0]?.message || 'no list';
+          blocked = String(code); done();
+        }
+        for (const part of parts) {
+          const list = part?.data?.currentUser?.dropCampaigns;
+          if (Array.isArray(list)) { found = list; done(); return; }
+        }
+      } catch {}
+    });
+    try {
+      await page.goto('https://www.twitch.tv/drops/campaigns', { waitUntil: 'domcontentloaded', timeout: 60_000 });
+      await this.rejectCookies(page).catch(() => {});
+      await Promise.race([ready, new Promise((r) => setTimeout(r, 40_000))]);
+      if (!found) this.log(blocked
+        ? `Twitch won't show the full campaign list to the server browser (${blocked}); using the campaigns found through your games instead`
+        : `Campaign list not found on twitch.tv (calls seen: ${[...ops].join(', ').slice(0, 300)})`);
+      return found;
+    } finally {
+      await page.close().catch(() => {});
+    }
+  }
+
+  /** Answers Twitch's EU cookie banner with "Reject" (non-essential cookies off), as the owner chose. */
+  async rejectCookies(page) {
+    const banner = page.getByText('Cookies and Advertising Choices', { exact: false }).first();
+    if (!(await banner.isVisible().catch(() => false))) return;
+    const reject = page.getByRole('button', { name: /^reject$/i }).first();
+    if (await reject.isVisible().catch(() => false)) {
+      await reject.click({ timeout: 3000 }).then(() => this.log('Rejected non-essential cookies on Twitch\'s cookie banner')).catch(() => {});
+    }
+  }
+
+  async capture() {
+    if (!this.page) return;
+    try { this.screenshot = await this.page.screenshot({ type: 'jpeg', quality: 55, timeout: 10_000 }); } catch {}
+  }
+
+  async idle() {
+    if (this.page && this.channel) {
+      await this.page.goto('about:blank').catch(() => {});
+      this.channel = null;
+      await this.capture();
+    }
+  }
+
+  /** Opens the drops inventory in a second tab and presses every "Claim Now" button. */
+  async claimAll() {
+    await this.start();
+    const page = await this.ctx.newPage();
+    let clicked = 0;
+    try {
+      await page.goto('https://www.twitch.tv/drops/inventory', { waitUntil: 'domcontentloaded', timeout: 60_000 });
+      const buttons = page.getByRole('button', { name: /claim now/i });
+      await buttons.first().waitFor({ timeout: 20_000 }).catch(() => {});
+      for (let i = 0; i < 20; i++) {
+        const btn = buttons.first();
+        if (!(await btn.isVisible().catch(() => false))) break;
+        await btn.click({ timeout: 5000 });
+        clicked++;
+        await sleep(3000);
+      }
+    } finally {
+      await page.close().catch(() => {});
+    }
+    return clicked;
+  }
+}
+
+/** Turns a PubSub or Hermes websocket frame into [{ topic, type, data }]. */
+export function parseFrame(raw) {
+  const out = [];
+  let msg;
+  try { msg = JSON.parse(raw); } catch { return out; }
+  const inner = [];
+  if (msg?.type === 'MESSAGE' && typeof msg.data?.message === 'string') inner.push([msg.data.topic || '', msg.data.message]);
+  if (msg?.type === 'notification' && typeof msg.notification?.pubsub === 'string') inner.push([msg.notification.subscription?.id || '', msg.notification.pubsub]);
+  for (const [topic, text] of inner) {
+    let m;
+    try { m = JSON.parse(text); } catch { continue; }
+    if (!m || typeof m.type !== 'string') continue;
+    const data = m.data || {};
+    let kind = null;
+    if (data.event && Array.isArray(data.event.outcomes)) kind = 'prediction';
+    else if (/moment/i.test(topic) || data.moment_id || data.momentID) kind = 'moment';
+    else if (m.type === 'points-earned' || m.type === 'claim-available') kind = 'points';
+    else if (m.type === 'drop-progress' || m.type === 'drop-claim') kind = 'drop';
+    if (kind) out.push({ kind, topic, type: m.type, data });
+  }
+  return out;
+}
