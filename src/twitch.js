@@ -3,6 +3,9 @@
 // If Twitch changes things, the hashes in OPS are the first thing to update.
 import crypto from 'node:crypto';
 
+// Every Twitch call gives up after 30 s, so a stalled connection can't freeze the miner.
+const fetch = (url, opts = {}) => globalThis.fetch(url, { signal: AbortSignal.timeout(30_000), ...opts });
+
 export const CLIENT_ID = 'ue6666qo983tsx6so1t0vnawi233wa'; // Android TV ("SmartBox")
 export const CLIENT_URL = 'https://android.tv.twitch.tv';
 export const USER_AGENT =

@@ -22,6 +22,13 @@ const GATE_BUTTONS = [
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Rejects if `p` hasn't settled in `ms`: a crashed or hung tab must never block the miner. */
+export const within = (p, ms, what) => {
+  let tm;
+  return Promise.race([p, new Promise((_, rej) => { tm = setTimeout(() => rej(new Error(`${what} timed out`)), ms); })])
+    .finally(() => clearTimeout(tm));
+};
+const RELOAD_MS = 3 * 3600_000; // a long-open Twitch tab keeps growing: reopen it this often
 
 export class Browser {
   constructor({ dataDir, log }) {
@@ -73,6 +80,28 @@ export class Browser {
     });
   }
 
+  /** Live events, plus a flag when the tab crashes (usually out of memory on a busy stream). */
+  hookPage(page) {
+    this.hookSockets(page);
+    this.crashed = false;
+    page.on('crash', () => {
+      if (page !== this.page) return;
+      this.crashed = true;
+      this.log('The server browser tab crashed (probably out of memory); opening a fresh tab');
+    });
+  }
+
+  /** Replaces the watching tab with a new one (after a crash or a hang). */
+  async freshPage() {
+    if (!this.ctx) return;
+    const old = this.page;
+    this.page = null;
+    this.channel = null;
+    if (old) within(old.close(), 10_000, 'closing the old tab').catch(() => {});
+    this.page = await within(this.ctx.newPage(), 20_000, 'opening a tab');
+    this.hookPage(this.page);
+  }
+
   get running() { return !!this.ctx; }
 
   executable() {
@@ -116,7 +145,7 @@ export class Browser {
       ctx.on('close', () => { this.ctx = null; this.page = null; this.channel = null; });
       this.ctx = ctx;
       this.page = ctx.pages()[0] || (await ctx.newPage());
-      this.hookSockets(this.page);
+      this.hookPage(this.page);
       this.log('Server browser started');
     })();
     try { await this.starting; } finally { this.starting = null; }
@@ -128,7 +157,7 @@ export class Browser {
     this.page = null;
     this.channel = null;
     if (ctx) {
-      await ctx.close().catch(() => {});
+      await within(ctx.close(), 30_000, 'closing the browser').catch(() => {});
       this.log('Server browser stopped');
     }
   }
@@ -167,9 +196,16 @@ export class Browser {
    */
   async watch(login, { chests = true } = {}) {
     await this.start();
+    if (this.crashed || !this.page || this.page.isClosed()) await this.freshPage();
+    if (this.channel === login && Date.now() - this.loadedAt > RELOAD_MS) this.channel = null; // reopen to free memory
     const page = this.page;
     if (this.channel !== login || !page.url().toLowerCase().includes(`twitch.tv/${login.toLowerCase()}`)) {
-      await page.goto(`https://www.twitch.tv/${encodeURIComponent(login)}`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+      try {
+        await page.goto(`https://www.twitch.tv/${encodeURIComponent(login)}`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+      } catch (e) {
+        if (/crash|closed/i.test(e.message)) this.crashed = true; // our tab broke, not the channel
+        throw e;
+      }
       this.channel = login;
       this.loadedAt = Date.now();
       this.lastTime = -1;
@@ -189,18 +225,22 @@ export class Browser {
       }
     }
 
-    const v = await page.evaluate(() => {
+    const v = await within(page.evaluate(() => {
       const video = document.querySelector('video');
       const signedOut = !!document.querySelector('[data-a-target="login-button"]');
       const points = document.querySelector('[data-test-selector="copo-balance-string"]')?.textContent?.trim() || null;
       if (!video) return { found: false, signedOut, points };
       if (video.paused) video.play().catch(() => {});
       return { found: true, signedOut, points, t: video.currentTime, paused: video.paused };
-    }).catch(() => ({ found: false, signedOut: false, points: null }));
+    }), 15_000, 'reading the player').catch((e) => {
+      if (/timed out|crash|closed/i.test(e.message)) this.crashed = true; // a hung tab: replace it next time
+      return { found: false, signedOut: false, points: null, broken: e.message };
+    });
 
     await this.capture();
     const loading = Date.now() - this.loadedAt < 45_000;
     const base = { loading, signedIn: !v.signedOut, points: v.points, chestClaimed };
+    if (v.broken) return { ...base, playing: false, broken: true, note: `server browser tab: ${v.broken}` };
     if (!v.found) return { ...base, playing: false, note: 'no video player on the page' };
     const playing = v.t > this.lastTime && !v.paused;
     this.lastTime = v.t;
@@ -267,7 +307,7 @@ export class Browser {
 
   async idle() {
     if (this.page && this.channel) {
-      await this.page.goto('about:blank').catch(() => {});
+      await within(this.page.goto('about:blank'), 20_000, 'clearing the tab').catch(() => { this.crashed = true; });
       this.channel = null;
       await this.capture();
     }

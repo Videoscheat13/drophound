@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Twitch, AuthError } from './twitch.js';
-import { Browser } from './browser.js';
+import { Browser, within } from './browser.js';
 import { Discord } from './discord.js';
 import { ChatWatcher } from './chat.js';
 import { DiscordBot } from './discordbot.js';
@@ -26,6 +26,10 @@ const SKIP_GAME_MS = 6 * 3600_000;      // "skip this game" lasts this long
 const SAVE_EVERY_MS = 5 * 60_000;
 const CARD_EVERY_TICKS = 15;            // Discord status card every ~5 minutes
 const STUCK_MS = 30 * 60_000;           // nothing playing this long while it should → restart the browser
+const STEP_LIMIT_MS = 10 * 60_000;      // one loop step taking longer than this means it hangs: restart the miner
+const WATCH_CALL_MS = 2 * 60_000;       // the browser gets this long to report on the stream
+const BROWSER_FAILS = 3;                // tab crashes in a row before the whole browser is restarted
+const SWITCH_LAG_MS = 15 * 60_000;      // Twitch keeps crediting the previous channel for a while after a switch
 const DROP_TYPES = ['item', 'badge', 'emote', 'other'];
 const BET_STRATEGIES = ['SMART', 'MOST_VOTED', 'HIGH_ODDS', 'PERCENTAGE', 'VALUE'];
 const typeOf = (distributionType) => ({ DIRECT_ENTITLEMENT: 'item', BADGE: 'badge', EMOTE: 'emote' }[distributionType] || 'other');
@@ -118,7 +122,10 @@ export class Miner {
     this.elsewhere = null;
     this.pauseUntil = null;       // timed pause: resume at this time (memory only; a restart resumes)
     this.bans = new Map();        // channelId -> { permanent, until, at }: channels you're banned on
-    this.nextTrigger = null;      // next campaign/drop start or end within the hour: refresh then        // channel Twitch credits drop minutes to when it isn't ours (watching on another device)
+    this.nextTrigger = null;      // next campaign/drop start or end within the hour: refresh then
+    this.recentChannels = new Map(); // lowercased login -> last time the miner played it (switch lag, not another device)
+    this.browserFails = 0;        // our own tab crashing or hanging, in a row
+    this.stepStarted = 0;         // when the running loop step began (watchdog)
     this.stallCount = new Map();  // campaignId -> times it stalled while "counting" (longer skip on repeat)
     this.stallMs = new Map();     // campaignId -> how long the current skip lasts
     this.hadDrops = false;
@@ -424,10 +431,27 @@ export class Miner {
     this.loop();
   }
 
+  /** Restarts the whole miner if a loop step hangs (Docker brings it straight back up). */
+  startWatchdog() {
+    if (this.watchdog) return;
+    this.watchdog = setInterval(() => {
+      if (!this.stepStarted || Date.now() - this.stepStarted < STEP_LIMIT_MS) return;
+      const msg = `The miner has been stuck for ${Math.round((Date.now() - this.stepStarted) / 60_000)} minutes; restarting it`;
+      this.log(msg);
+      try { this.save(); } catch {}
+      try { this.discord.problem('stuck', msg); } catch {}
+      setTimeout(() => process.exit(1), 3000);
+      this.stepStarted = 0;
+    }, 60_000);
+    this.watchdog.unref?.();
+  }
+
   async loop() {
     let tick = 0;
+    this.startWatchdog();
     for (;;) {
       const started = Date.now();
+      this.stepStarted = started;
       try {
         await this.step(tick);
         this.lastTick = Date.now();
@@ -439,6 +463,7 @@ export class Miner {
           this.needRefresh = true;
         }
       }
+      this.stepStarted = 0;
       if (tick % CARD_EVERY_TICKS === 1) this.pushStatusCard();
       if (Date.now() - this.lastSave > SAVE_EVERY_MS) { try { this.save(); } catch {} }
       try { this.autoBackup(); } catch (e) { this.log(`Daily backup failed: ${e.message}`); }
@@ -504,8 +529,11 @@ export class Miner {
     this.chat.set(this.settings.notify.mentions && this.settings.webhookUrl ? this.current.channel.login : null, this.user?.login);
 
     const ch = this.current.channel;
-    const w = await this.browser.watch(ch.login, { chests: this.settings.autoChests })
-      .catch((e) => ({ playing: false, loading: false, signedIn: true, note: e.message }));
+    const w = await within(this.browser.watch(ch.login, { chests: this.settings.autoChests }), WATCH_CALL_MS, 'the server browser')
+      .catch((e) => {
+        if (/timed out|crash|closed/i.test(e.message)) this.browser.crashed = true;
+        return { playing: false, loading: false, signedIn: true, note: e.message, broken: /timed out|crash|closed|Target/i.test(e.message) };
+      });
     this.watchState = w;
     // Skip / pause / points-only pressed on the dashboard while the page was being checked.
     if (!this.current || this.current.channel?.login !== ch.login) return;
@@ -525,6 +553,8 @@ export class Miner {
     }
     if (w.playing) {
       this.watchFails = 0;
+      this.browserFails = 0;
+      this.recentChannels.set(ch.login.toLowerCase(), Date.now());
       this.lastPlaying = Date.now();
       const d = this.day();
       const step = WATCH_INTERVAL / 60_000;
@@ -552,6 +582,14 @@ export class Miner {
       this.needRefresh = true;
       await this.browser.stop();
       return;
+    } else if (w.broken) {
+      // Our own tab crashed or hung: that's not the channel's fault, so keep the channel.
+      if (++this.browserFails >= BROWSER_FAILS) {
+        this.log(`The server browser keeps failing (${w.note}); restarting it`);
+        this.browserFails = 0;
+        await this.browser.stop();
+      }
+      this.setStatus('opening', ch.displayName, `Opening ${ch.displayName}…`);
     } else if (w.loading) {
       this.setStatus('opening', ch.displayName, `Opening ${ch.displayName}…`);
     } else if (++this.watchFails >= 3) {
@@ -1153,7 +1191,9 @@ export class Miner {
     const camp = this.campaigns.find((c) => c.id === this.current.campaignId);
     // Twitch credits drop minutes to one channel per account. If that is another channel, the
     // account is watching somewhere else (another device): the miner's minutes go there instead.
-    const other = s?.channel?.name && !counting ? s.channel.displayName || s.channel.name : null;
+    let other = s?.channel?.name && !counting ? s.channel.displayName || s.channel.name : null;
+    // Right after a switch Twitch keeps crediting the channel the miner just left: that's lag, not another device.
+    if (other && Date.now() - (this.recentChannels.get(s.channel.name.toLowerCase()) || 0) < SWITCH_LAG_MS) other = null;
     if (other !== this.elsewhere) {
       if (other) this.log(`Twitch is crediting your drop minutes to ${other}, not ${this.current.channel.displayName}. Are you watching ${other} on another device? Twitch counts only one stream per account, so close it to let the miner farm.`);
       this.elsewhere = other;
