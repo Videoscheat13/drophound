@@ -9,3 +9,8 @@ preview/
 ui-v2/
 ui-v3/
 public-index.backup-*.html
+
+# Windows app build output
+desktop/node_modules/
+desktop/out/
+desktop/dist/

@@ -5,19 +5,28 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Miner } from './miner.js';
 
-const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+// ROOT is unknown when bundled into the Windows app; it passes DATA_DIR and PUBLIC_DIR instead.
+let ROOT = process.cwd();
+try { ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url))); } catch {}
 const PORT = Number(process.env.PORT || 8080);
+const HOST = process.env.HOST || undefined; // e.g. 127.0.0.1: only this computer can open the dashboard
 const DATA_DIR = process.env.DATA_DIR || path.join(ROOT, 'data');
+const PUBLIC_DIR = process.env.PUBLIC_DIR || path.join(ROOT, 'public');
 
 // ---------- dashboard password ----------
 // DASHBOARD_AUTH=proxy: a reverse proxy in front (e.g. nginx auth_request) already checks
 // who may open the dashboard, so skip the built-in password. Only safe when the port is
 // bound to 127.0.0.1 and every proxy route to it is protected.
 const PROXY_AUTH = process.env.DASHBOARD_AUTH === 'proxy';
+// DASHBOARD_AUTH=local (the Windows app): no password. The app opens the dashboard with a
+// link carrying DASHBOARD_TOKEN, which becomes a cookie. Only for 127.0.0.1.
+const LOCAL_TOKEN = process.env.DASHBOARD_AUTH === 'local' ? process.env.DASHBOARD_TOKEN : null;
+if (process.env.DASHBOARD_AUTH === 'local' && !(LOCAL_TOKEN && LOCAL_TOKEN.length >= 24)) throw new Error('DASHBOARD_AUTH=local needs a DASHBOARD_TOKEN of 24+ characters');
 fs.mkdirSync(DATA_DIR, { recursive: true });
 let password = process.env.DASHBOARD_PASSWORD;
-if (PROXY_AUTH) {
-  console.log('\n  DASHBOARD_AUTH=proxy: relying on the reverse proxy for access control.\n');
+if (PROXY_AUTH || LOCAL_TOKEN) {
+  console.log(LOCAL_TOKEN ? '\n  DASHBOARD_AUTH=local: the dashboard opens from the app.\n'
+    : '\n  DASHBOARD_AUTH=proxy: relying on the reverse proxy for access control.\n');
 } else if (!password) {
   const pwFile = path.join(DATA_DIR, 'dashboard-password.txt');
   try {
@@ -30,8 +39,19 @@ if (PROXY_AUTH) {
 }
 const pwHash = crypto.createHash('sha256').update(password || crypto.randomBytes(16)).digest();
 
+const sameText = (a, b) => {
+  const x = crypto.createHash('sha256').update(String(a)).digest(), y = crypto.createHash('sha256').update(String(b)).digest();
+  return crypto.timingSafeEqual(x, y);
+};
+const cookie = (req, name) => (req.headers.cookie || '').split(/;\s*/).find((c) => c.startsWith(name + '='))?.slice(name.length + 1) || '';
+
 function authorized(req) {
   if (PROXY_AUTH) return true;
+  if (LOCAL_TOKEN) {
+    // Only requests addressed to this computer by name (stops DNS-rebinding pages), with the cookie.
+    const host = (req.headers.host || '').replace(/:\d+$/, '');
+    return (host === '127.0.0.1' || host === 'localhost') && sameText(cookie(req, 'dh_local'), LOCAL_TOKEN);
+  }
   const h = req.headers.authorization || '';
   if (!h.startsWith('Basic ')) return false;
   const decoded = Buffer.from(h.slice(6), 'base64').toString();
@@ -43,7 +63,7 @@ function authorized(req) {
 const miner = new Miner(DATA_DIR);
 miner.start();
 
-const indexHtml = () => fs.readFileSync(path.join(ROOT, 'public', 'index.html'));
+const indexHtml = () => fs.readFileSync(path.join(PUBLIC_DIR, 'index.html'));
 
 function send(res, code, body, type = 'application/json') {
   res.writeHead(code, {
@@ -77,6 +97,10 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
 
   if (url.pathname === '/healthz') return send(res, 200, { ok: true });
+  if (LOCAL_TOKEN && req.method === 'GET' && url.pathname === '/open' && sameText(url.searchParams.get('k') || '', LOCAL_TOKEN)) {
+    res.writeHead(302, { 'Set-Cookie': `dh_local=${LOCAL_TOKEN}; Path=/; HttpOnly; SameSite=Strict`, Location: '/', 'Cache-Control': 'no-store' });
+    return res.end();
+  }
 
   if (!authorized(req)) {
     res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="DropHound", charset="UTF-8"' });
@@ -148,13 +172,18 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => console.log(`Dashboard on http://0.0.0.0:${PORT}`));
+server.listen(PORT, HOST, () => console.log(`Dashboard on http://${HOST || '0.0.0.0'}:${server.address().port}`));
 
+/** Saves and closes the browser; the Windows app calls it on Quit. */
+export async function shutdown() {
+  server.close();
+  try { miner.save(); } catch {}
+  await miner.browser.stop();
+}
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, async () => {
-    server.close();
-    try { miner.save(); } catch {}
-    await miner.browser.stop();
+    await shutdown();
     process.exit(0);
   });
 }
+export { miner, server };

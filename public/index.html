@@ -393,6 +393,31 @@ table.t tr.top td{background:var(--accT)}
 .modal-bg{position:fixed;inset:0;background:rgba(5,5,10,.55);backdrop-filter:blur(4px);z-index:150;display:flex;align-items:center;justify-content:center;padding:16px}
 .modal{background:var(--s1);border:1px solid var(--line);border-radius:20px;max-width:640px;width:100%;max-height:88vh;overflow:auto;padding:22px;box-shadow:var(--pop)}
 .modal .x{float:right}
+/* auth-token guide: little drawn screens, fake values only */
+.tg-step{display:grid;grid-template-columns:30px minmax(0,1fr);gap:4px 12px;margin:18px 0}
+.tg-n{width:28px;height:28px;border-radius:50%;background:var(--acc);color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:13px}
+.tg-step h3{margin:3px 0 4px;font-size:15px}.tg-step p{margin:0 0 8px;color:var(--dim);font-size:13px}
+.tg-pic{grid-column:2;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#1f1f23;font:12px/1.35 var(--sans);color:#d4d4d8;user-select:none}
+.tg-bar{display:flex;align-items:center;gap:8px;padding:7px 10px;background:#2b2b31;border-bottom:1px solid #3a3a42}
+.tg-dots{display:flex;gap:4px}.tg-dots i{width:8px;height:8px;border-radius:50%;background:#55555f}
+.tg-url{flex:1;background:#1a1a1e;border-radius:12px;padding:3px 10px;color:#a1a1aa}
+.tg-twitch{display:flex;align-items:center;gap:10px;padding:9px 12px;background:#18181b}
+.tg-logo{width:22px;height:22px;border-radius:5px;background:#9146ff}
+.tg-av{margin-left:auto;width:22px;height:22px;border-radius:50%;background:#00c7ac;box-shadow:0 0 0 3px rgba(0,199,172,.25)}
+.tg-keys{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:14px}
+.tg-key{display:inline-block;min-width:34px;text-align:center;padding:6px 9px;border-radius:7px;background:#2f2f36;border:1px solid #4a4a55;border-bottom-width:3px;font-weight:700;color:#fff}
+.tg-key.hot{background:var(--acc);border-color:var(--acc2)}
+.tg-tabs{display:flex;gap:2px;padding:0 6px;background:#2b2b31;border-bottom:1px solid #3a3a42;overflow:hidden;white-space:nowrap}
+.tg-tabs span{padding:6px 8px;color:#a1a1aa}.tg-tabs .on{color:#8ab4f8;box-shadow:inset 0 -2px #8ab4f8}
+.tg-dev{display:grid;grid-template-columns:150px minmax(0,1fr);min-height:96px}
+.tg-side{border-right:1px solid #3a3a42;padding:6px 0}.tg-side div{padding:3px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tg-side .in{padding-left:22px}.tg-side .in2{padding-left:34px}
+.tg-hl{background:rgba(138,180,248,.18);outline:2px solid #8ab4f8;outline-offset:-2px;border-radius:4px}
+.tg-tbl{width:100%;border-collapse:collapse}.tg-tbl td,.tg-tbl th{padding:4px 8px;border-bottom:1px solid #303038;text-align:left;white-space:nowrap}
+.tg-tbl th{color:#a1a1aa;font-weight:600;background:#26262c}.tg-tbl .mono{font-family:var(--mono)}
+.tg-paste{display:flex;gap:8px;padding:12px}.tg-paste span{flex:1;border:1px solid var(--acc);border-radius:8px;padding:6px 10px;color:#a1a1aa}
+.tg-paste b{background:var(--acc);color:#fff;border-radius:8px;padding:6px 12px}
+.tg-tip{border-left:3px solid var(--warn);background:var(--s2);border-radius:8px;padding:10px 12px;font-size:13px;margin-top:6px}
 .modal .cc-drop{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
 .modal .cc-drop img{width:44px;height:44px;border-radius:8px;object-fit:cover;background:var(--s2)}
 .help-wrap{display:grid;grid-template-columns:minmax(0,1fr);max-width:900px;margin:0 auto}
@@ -678,11 +703,11 @@ const L = {
   diag:'Diagnose', diagS:'Kopiér loggen og send den, hvis noget driller.', copyLog:'Kopiér log',
   loginTitle:'Forbind din Twitch-konto', loginHelp:'Log ind med Twitchs enhedslogin. Du får en kode, som du indtaster på twitch.tv; din adgangskode kommer aldrig forbi denne side.', loginBtn:'Log ind med Twitch', openEnter:'Åbn {0} og indtast denne kode:', waiting:'Venter på din godkendelse… koden udløber om {0} min',
   browserTitle:'Log server-browseren ind', browserHelp:'Serverens browser står for at se med, så den skal også bruge din Twitch-session. Indsæt din auth-token-cookie fra en browser, hvor du er logget ind på Twitch:',
-  howCopy:'Sådan kopierer du den', copy1:'Åbn twitch.tv, logget ind på samme konto.', copy2:'Tryk F12 → fanen Application → Cookies → https://www.twitch.tv.', copy3:'Klik på auth-token og kopiér dens Value. Behandl den som en adgangskode.',
+ 
   confirmLogout:'Log ud af Twitch?', confirmWebOut:'Log server-browseren ud af Twitch?',
   bkTitle:'Backup og gendannelse', bkHelp:'Gemmer dine indstillinger, drop-historik, statistik og kanalpoint. Twitch-login og auth-token kommer aldrig med i en backup.', bkDownload:'Download backup', bkCsv:'Eksportér drop-historik (CSV)', bkAuto:'Automatiske backups (én om dagen, de seneste 14 gemmes)', bkNone:'Ingen automatiske backups endnu. Den første laves i løbet af få minutter.', bkRestore:'Gendan fra fil', bkRestoreHelp:'Historikken flettes sammen med den nuværende, så intet går tabt. Den nuværende tilstand gemmes først.', bkSettings:'Indstillinger', bkHistory:'Historik og statistik', bkPick:'Vælg backup-fil…', bkGo:'Gendan', bkConfirm:'Gendan fra {0}?', bkDone:'Gendannet: {0} drops tilføjet{1}.', bkSetDone:', indstillinger gendannet', bkBad:'Filen kunne ikke læses som en backup.',
   browseTitle:'Gennemse kategorier', browseHelp:'Kategorierne fra Twitchs egen Gennemse-side, flest seere først. Søg, og tryk Farm for at sætte et spil på listen.', catSearch:'Søg efter kategori…', farmIt:'+ Farm', onList:'✓ Farmes', excl:'Udeluk', excluded:'Udelukket', noCats:'Ingen kategorier fundet.', loadingCats:'Henter kategorier…', hasDrops:'DROPS',
-  st: { starting:'Starter', notLoggedIn:'Ikke logget ind', paused:'Farming er på pause', needBrowser:'Log server-browseren ind for at begynde', noCampaigns:'Ingen kampagner fundet endnu', nothing:'Intet at se: ingen uindløste drops til dine spil', noLive:'Ingen live streams med drops til dine spil lige nu', watching:'Ser: {0}', idleWatching:'Idle watch: {0}', streakWatching:'Watch streak: {0}', opening:'Åbner {0}…', error:'Fejl: {0} (prøver igen)', idleNoChannel:'Idle watch er slået til, men ingen favoritkanal er live' },
+  st: { starting:'Starter', notLoggedIn:'Ikke logget ind', paused:'Farming er på pause', needBrowser:'Log server-browseren ind for at begynde', needBrowserD:'Log browseren ind for at begynde', noCampaigns:'Ingen kampagner fundet endnu', nothing:'Intet at se: ingen uindløste drops til dine spil', noLive:'Ingen live streams med drops til dine spil lige nu', watching:'Ser: {0}', idleWatching:'Idle watch: {0}', streakWatching:'Watch streak: {0}', opening:'Åbner {0}…', error:'Fejl: {0} (prøver igen)', idleNoChannel:'Idle watch er slået til, men ingen favoritkanal er live' },
  },
  en: {
   main:'Main', inventory:'Inventory', settings:'Settings', analytics:'Analytics', help:'Help', accounts:'Accounts', connected:'Connected', disconnected:'Disconnected',
@@ -715,11 +740,11 @@ const L = {
   diag:'Diagnostics', diagS:'Copy the log and send it if something misbehaves.', copyLog:'Copy log',
   loginTitle:'Connect your Twitch account', loginHelp:'Sign in with Twitch’s device login. You get a code to enter on twitch.tv; your password never passes through this site.', loginBtn:'Log in with Twitch', openEnter:'Open {0} and enter this code:', waiting:'Waiting for you to approve… code expires in {0} min',
   browserTitle:'Sign in the server browser', browserHelp:'The server’s browser does the watching, so it needs your Twitch session too. Paste your auth-token cookie from a browser where you’re signed in to Twitch:',
-  howCopy:'How to copy it', copy1:'Open twitch.tv, signed in to the same account.', copy2:'Press F12 → Application tab → Cookies → https://www.twitch.tv.', copy3:'Click auth-token and copy its Value. Treat it like a password.',
+ 
   confirmLogout:'Log out of Twitch?', confirmWebOut:'Sign the server browser out of Twitch?',
   bkTitle:'Backup and restore', bkHelp:'Saves your settings, drop history, statistics and channel points. The Twitch login and auth-token are never included in a backup.', bkDownload:'Download backup', bkCsv:'Export drop history (CSV)', bkAuto:'Automatic backups (one a day, newest 14 kept)', bkNone:'No automatic backups yet. The first one is made within a few minutes.', bkRestore:'Restore from file', bkRestoreHelp:'History is merged with what’s here, so nothing is lost. The current state is saved first.', bkSettings:'Settings', bkHistory:'History and statistics', bkPick:'Choose backup file…', bkGo:'Restore', bkConfirm:'Restore from {0}?', bkDone:'Restored: {0} drops added{1}.', bkSetDone:', settings restored', bkBad:'The file could not be read as a backup.',
   browseTitle:'Browse categories', browseHelp:'The categories from Twitch\u2019s own Browse page, most viewers first. Search, then press Farm to put a game on your list.', catSearch:'Search categories…', farmIt:'+ Farm', onList:'✓ Farming', excl:'Exclude', excluded:'Excluded', noCats:'No categories found.', loadingCats:'Loading categories…', hasDrops:'DROPS',
-  st: { starting:'Starting', notLoggedIn:'Not logged in', paused:'Mining is paused', needBrowser:'Sign in the server browser to start watching', noCampaigns:'No campaigns found yet', nothing:'Nothing to watch: no unclaimed drops for your games', noLive:'No live drops-enabled streams for your games right now', watching:'Watching: {0}', idleWatching:'Idle watch: {0}', streakWatching:'Watch streak: {0}', opening:'Opening {0}…', error:'Error: {0} (retrying)', idleNoChannel:'Idle watch is on, but none of your favourite channels is live' },
+  st: { starting:'Starting', notLoggedIn:'Not logged in', paused:'Mining is paused', needBrowser:'Sign in the server browser to start watching', needBrowserD:'Sign in the browser to start watching', noCampaigns:'No campaigns found yet', nothing:'Nothing to watch: no unclaimed drops for your games', noLive:'No live drops-enabled streams for your games right now', watching:'Watching: {0}', idleWatching:'Idle watch: {0}', streakWatching:'Watch streak: {0}', opening:'Opening {0}…', error:'Error: {0} (retrying)', idleNoChannel:'Idle watch is on, but none of your favourite channels is live' },
  },
 };
 Object.assign(L.da.st, { scheduled:'Uden for tidsplanen; farming starter kl. {0}', dailyWatching:'Daglig visning: {0}' });
@@ -762,6 +787,24 @@ Object.assign(L.en, {
  betsTitle:'Predictions', betWon:'Won', betLost:'Lost', betNet:'Net', betNone:'No bets yet.', betRes:{ WIN:'Won', LOSE:'Lost', REFUND:'Refunded', PENDING:'Pending', UNKNOWN:'Unknown' }, outcome:'Pick', amount:'Stake',
  typeFilter:'Types', details:'Details', dates:'Period', channelsOnly:'Only these channels', anyChannel:'Any drops-enabled channel', close:'Close', openTwitch:'Open on Twitch',
 });
+Object.assign(L.da, { agOpen:'Vis guide med billeder', agTitle:'Sådan finder du din auth-token', agIntro:'Tager et par minutter første gang. Du gør det i din almindelige browser på en computer.',
+ ag1:'Åbn twitch.tv', ag1s:'I Chrome, Edge eller Firefox, logget ind på den Twitch-konto, DropHound skal farme på.',
+ ag2:'Åbn udviklerværktøjerne', ag2s:'Tryk F12. Virker det ikke: Ctrl+Shift+I, på Mac Cmd+Option+I. Eller højreklik på siden → Inspicer.',
+ ag3:'Find cookies for Twitch', ag3s:'Vælg fanen Application (i Firefox: Lager). Fold Cookies ud i venstre side, og klik på https://www.twitch.tv. Er fanen skjult, så tryk på » ved fanerne.',
+ ag4:'Kopiér værdien af auth-token', ag4s:'Find rækken auth-token. Dobbeltklik i feltet under Value, og kopiér med Ctrl+C. Den består af 30 bogstaver og tal.',
+ ag5:'Indsæt den i DropHound', ag5s:'Sæt værdien ind i feltet her, og tryk Log browser ind. Du kan lukke udviklerværktøjerne bagefter.',
+ agTip:'<b>Behandl den som en adgangskode</b>, og del den ikke med nogen (heller ikke i et skærmbillede). Log ikke ud af Twitch i den browser bagefter: så holder tokenen op med at virke, og du skal hente en ny.' });
+Object.assign(L.en, { agOpen:'Show the guide with pictures', agTitle:'How to find your auth-token', agIntro:'Takes a couple of minutes the first time. You do it in your usual browser on a computer.',
+ ag1:'Open twitch.tv', ag1s:'In Chrome, Edge or Firefox, signed in to the Twitch account DropHound should mine on.',
+ ag2:'Open the developer tools', ag2s:'Press F12. If that does nothing: Ctrl+Shift+I, on a Mac Cmd+Option+I. Or right-click the page → Inspect.',
+ ag3:'Find Twitch’s cookies', ag3s:'Pick the Application tab (in Firefox: Storage). Expand Cookies on the left and click https://www.twitch.tv. If the tab is hidden, press » next to the tabs.',
+ ag4:'Copy the value of auth-token', ag4s:'Find the auth-token row. Double-click the field under Value and copy it with Ctrl+C. It is 30 letters and digits.',
+ ag5:'Paste it into DropHound', ag5s:'Paste the value into the field here and press Sign in browser. You can close the developer tools afterwards.',
+ agTip:'<b>Treat it like a password</b> and don’t share it (not in a screenshot either). Don’t log out of Twitch in that browser afterwards: the token then stops working and you need a new one.' });
+Object.assign(L.da, { browserHelpD:'DropHounds browser står for at se med, så den skal bruge din Twitch-session. Indsæt auth-token-cookien fra din almindelige browser, hvor du er logget ind på Twitch:', step1:'Trin 1 af 2', step2:'Trin 2 af 2', loginHelpD:'DropHound åbner Twitch i sin egen browser med koden udfyldt. Tryk Activate og derefter Authorize i det vindue.', actWait:'Godkend i vinduet, DropHound har åbnet: tryk Activate og derefter Authorize. Vinduet lukker selv bagefter.' });
+Object.assign(L.en, { browserHelpD:'DropHound’s browser does the watching, so it needs your Twitch session. Paste the auth-token cookie from your usual browser, where you’re signed in to Twitch:', step1:'Step 1 of 2', step2:'Step 2 of 2', loginHelpD:'DropHound opens Twitch in its own browser with the code filled in. Press Activate, then Authorize in that window.', actWait:'Approve in the window DropHound opened: press Activate, then Authorize. The window closes by itself afterwards.' });
+Object.assign(L.da, { browserD:'Browser', browserSD:'Ser streams i en rigtig browser i baggrunden på din pc, så Twitch tæller.', browserTitleD:'Log browseren ind', });
+Object.assign(L.en, { browserD:'Browser', browserSD:'Watches streams in a real browser in the background on your PC, so Twitch counts it.', browserTitleD:'Sign in the browser', });
 Object.assign(L.da, { afterList:'Derefter: spil med en kampagne', afterListS:'Når spillene på listen er færdige eller ikke kan ses, farmes alle spil under "Spil med en kampagne lige nu": linkede først, så dem der prøves, så ikke-linkede (springes over i 6 timer, hvis Twitch ikke tæller).', nNewCamp:'Besked om nye kampagner', nNewCampS:'Når en ny kampagne dukker op for et spil på din liste eller med linket konto.', autoClaim:'Indløs drops automatisk', autoClaimS:'Slå fra for selv at trykke Claim på Twitch. Kan også vælges pr. spil og pr. kampagne under Detaljer i Inventar.', claimMode:'Indløsning', cmGame:'For alle kampagner i {0}', cmCamp:'Kun denne kampagne', cmInherit:'Arv ({0})', cmAuto:'Automatisk', cmManual:'Selv', byChoice:'Du har valgt at indløse selv', selLinked:'Tilføj linkede', tgTitle:'Telegram', tgHelp:'Få de samme beskeder på Telegram. Lav en bot hos @BotFather, send /start til den, og find dit chat-id hos @userinfobot.', tgToken:'Bot-token', tgChat:'Chat-id', tgSaved:'Gemt (skriv for at skifte)', tgRemove:'Fjern Telegram', tgTestOk:'Testbesked sendt. Tjek Telegram.', tgFirst:'Gem token og chat-id først.', fUpcoming:'Kommende', viewCards:'Kort', viewList:'Liste', hAllGames:'Alle spil', hFrom:'Fra dato', hExport:'Eksportér CSV', hClear:'Ryd historik', hClearQ:'Slet hele drop-historikken ({0} drops)? Dine drops på Twitch påvirkes ikke.', hCleared:'Historikken er ryddet', hNone:'Ingen drops passer til filteret.', hMonths:'Pr. måned', hShown:'{0} vist',
  menu:'Menu', farmUnlinked:'Farm også kampagner der ikke er linket', farmUnlinkedS:'Kommer efter de linkede. Tæller Twitch ikke minutterne uden link, springes kampagnen over i 6 timer. Færdige drops kan hentes, når du linker kontoen.', sMineOnly:'Mine kun', mineOnlyHelp:'Vælg hvilke slags belønninger mineren skal gå efter. Kampagner uden drops af de valgte typer springes over. Tryk på en type for kun at mine den; tryk på flere for at kombinere.', mAll:'Alt', mAllS:'Alle typer', mtItem:'Genstande', mtBadge:'Badges', mtEmote:'Emotes', mtOther:'Andet', availN:'{0} tilgængelige', mineNowOn:'Mineren går nu efter: {0}', invCamps:'Kampagner', noManual:'Ingen drops venter på at blive indløst.', seenTag:'Ikke på din liste', seenTip:'Fundet på en anden streamers kanal. Tryk Farm for at tilføje spillet.', tryTag:'Prøves', tryTip:'Mineren ser den i ca. 10 min. Tæller Twitch minutterne, farmes den videre. Ellers springes spillet over i 24 timer.', tryNew:'Prøv nye kampagner automatisk', tryNewS:'Kampagner fundet på andre spils streams prøves i 10 min efter dine egne spil. Tæller Twitch med, farmes de.', nowMining:'Miner nu', idleNow:'Ser for kanalpoint', watchedToday:'Set i dag', onTwitch:'Åbn på Twitch', campSteps:'{0} af {1} drops hentet', miningNow:'Miner nu', pauseBtn:'Sæt på pause', resumeBtn:'Fortsæt mining', skipBtn:'Spring spil over', idleBtn:'Kun kanalpoint', idleOnBtn:'Tilbage til drops', nothingNow:'Venter', pausedHero:'Mineren holder pause', pausedHeroS:'Tryk Fortsæt for at mine igen.', invCount:'{0} af {1} kampagner', chestsSub:'{0} kister i dag', ptsTotal:'{0} i alt', noCampaignTag:'Ingen kampagne', cgTitle:'Spil med en kampagne lige nu ({0})', cgAll:'Tilføj alle', p10:'Pause i 10 min', p60:'Pause i 1 time', pMid:'Pause til midnat', pForever:'Pause til jeg fortsætter', pausedUntil:'På pause til {0}', preferFollowed:'Foretræk kanaler du følger', preferFollowedS:'Blandt kanaler med drops vælges dem du følger først.', chPick:'tryk på en kanal for at se den', chGo:'Se', chGoTip:'Se {0} i stedet (samme kampagne, så drop-minutterne tæller stadig)', chPtsAllTip:'Dine kanalpoint i alt på de kanaler mineren har set', chPtsTip:'Dine kanalpoint på denne kanal (sidst set af mineren)', cgHelp:'Spil der har en Twitch-kampagne lige nu og ikke er på din liste. Tryk + for at farme dem.', cgEmpty:'Ingen kampagner fundet endnu. Listen fyldes, når søgningen har kørt.', cgLinked:'Tilknyttet', cgN:'{0} kampagner', cgNone:'Alle spil med en kampagne er allerede på listen.', cgNoMatch:'Intet spil med en kampagne passer. Tryk Enter for at tilføje det alligevel.', elsewhere:'Twitch tæller {0} i stedet', elsewhereTip:'Twitch tæller drop-minutter på én kanal pr. konto. Din konto ser {0} et andet sted (fx på din PC eller telefon). Luk den stream, så tæller mineren.' });
 Object.assign(L.en, { afterList:'Then: games with a campaign', afterListS:'When the games on your list are done or can’t be watched, every game under "Games with a campaign now" is farmed: linked first, then ones to try, then unlinked (skipped for 6 hours if Twitch doesn’t count).', nNewCamp:'New campaigns', nNewCampS:'When a new campaign shows up for a game on your list or with a linked account.', autoClaim:'Claim drops automatically', autoClaimS:'Turn off to press Claim on Twitch yourself. Can also be set per game and per campaign under Details in Inventory.', claimMode:'Claiming', cmGame:'For every campaign of {0}', cmCamp:'This campaign only', cmInherit:'Inherit ({0})', cmAuto:'Automatic', cmManual:'Myself', byChoice:'You chose to claim this yourself', selLinked:'Add linked', tgTitle:'Telegram', tgHelp:'Get the same notifications on Telegram. Create a bot with @BotFather, send /start to it, and get your chat id from @userinfobot.', tgToken:'Bot token', tgChat:'Chat id', tgSaved:'Saved (type to replace)', tgRemove:'Remove Telegram', tgTestOk:'Test message sent. Check Telegram.', tgFirst:'Save the token and chat id first.', fUpcoming:'Upcoming', viewCards:'Cards', viewList:'List', hAllGames:'All games', hFrom:'From date', hExport:'Export CSV', hClear:'Clear history', hClearQ:'Delete the whole drop history ({0} drops)? Your drops on Twitch are not affected.', hCleared:'History cleared', hNone:'No drops match the filter.', hMonths:'Per month', hShown:'{0} shown',
@@ -856,7 +899,7 @@ function status() {
  const run = st.settings.running;
  chip.className = 'state' + (run ? '' : ' paused');
  $('modeBadge').textContent = run ? T('auto') : T('paused');
- const tpl = L[lang].st[st.statusCode];
+ const tpl = L[lang].st[st.desktop && L[lang].st[st.statusCode + 'D'] ? st.statusCode + 'D' : st.statusCode];
  const txt = tpl ? f(tpl, st.statusArg ?? '') : st.status;
  $('statusText').textContent = txt; chip.title = txt;
  $('acct').innerHTML = st.auth.login ? `${av(st.auth.login)}<span>${esc(st.auth.login)}</span>` : `<span class="dim">${T('notLogged')}</span>`;
@@ -895,21 +938,25 @@ const chanBlock = (w) => w?.channel ? `<div class="chan">${av(w.channel.displayN
 function renderMain() {
  const a = st.auth, loggedIn = a.status === 'ok', webOk = st.web.status === 'ok';
  const lp = $('loginPanel');
- lp.classList.toggle('hidden', loggedIn || a.status === 'checking');
- if (!loggedIn) {
+ // Windows app: the browser's auth-token comes first, so the Twitch login can then be approved
+ // right in DropHound's own (signed-in) browser with the code filled in.
+ const desk = !!st.desktop, tokenFirst = desk && !webOk && !loggedIn;
+ const stepTag = (n) => desk ? `<span class="pill" style="margin-bottom:8px">${T(n)}</span>` : '';
+ lp.classList.toggle('hidden', loggedIn || a.status === 'checking' || tokenFirst);
+ if (!loggedIn && !tokenFirst) {
   lp.innerHTML = a.status === 'pending'
-   ? `<h2>${T('loginTitle')}</h2><p>${Th('openEnter', `<a href="${safeUrl(a.verificationUri)}" target="_blank" rel="noopener">${esc((a.verificationUri || '').replace(/^https:\/\/(www\.)?/, ''))}</a>`)}</p><div class="oauth-code">${esc(a.userCode)}</div><p class="help">${T('waiting', Math.max(0, Math.round((a.expiresAt - Date.now()) / 6e4)))}</p>`
-   : `<h2>${T('loginTitle')}</h2><p class="help">${T('loginHelp')}</p><button class="btn pri" data-login>${T('loginBtn')}</button>${a.error ? `<p class="err">${esc(a.error)}</p>` : ''}`;
+   ? `${stepTag('step2')}<h2>${T('loginTitle')}</h2>${st.activating ? `<p>${T('actWait')}</p>` : ''}<p${st.activating ? ' class="help"' : ''}>${Th('openEnter', `<a href="${safeUrl(a.verificationUri)}" target="_blank" rel="noopener">${esc((a.verificationUri || '').replace(/^https:\/\/(www\.)?/, ''))}</a>`)}</p><div class="oauth-code">${esc(a.userCode)}</div><p class="help">${T('waiting', Math.max(0, Math.round((a.expiresAt - Date.now()) / 6e4)))}</p>`
+   : `${stepTag('step2')}<h2>${T('loginTitle')}</h2><p class="help">${T(desk && webOk ? 'loginHelpD' : 'loginHelp')}</p><button class="btn pri" data-login>${T('loginBtn')}</button>${a.error ? `<p class="err">${esc(a.error)}</p>` : ''}`;
  }
  const bp = $('browserPanel');
- const showB = loggedIn && !webOk;
+ const showB = (loggedIn || desk) && !webOk;
  bp.classList.toggle('hidden', !showB);
- if (showB && !bp.contains(document.activeElement)) bp.innerHTML = `<h2>${T('browserTitle')}</h2>${tokenForm()}${st.web.error ? `<p class="err">${esc(st.web.error)}</p>` : ''}`;
+ if (showB && !bp.contains(document.activeElement)) bp.innerHTML = `${tokenFirst ? stepTag('step1') : ''}<h2>${T(desk ? 'browserTitleD' : 'browserTitle')}</h2>${tokenForm()}${st.web.error ? `<p class="err">${esc(st.web.error)}</p>` : ''}`;
 
  // ---- hero
  const s = st.settings, w = st.watching, run = s.running;
  const dropWatch = run && w && !w.idle && w.drop;
- const tpl = L[lang].st[st.statusCode];
+ const tpl = L[lang].st[st.desktop && L[lang].st[st.statusCode + 'D'] ? st.statusCode + 'D' : st.statusCode];
  const stText = tpl ? f(tpl, st.statusArg ?? '') : st.status;
  const hero = $('hero');
  if (dropWatch) {
@@ -999,8 +1046,29 @@ function renderMain() {
  if (atBottom) con.scrollTop = con.scrollHeight;
 }
 function tokenForm() {
- return `<p class="help">${T('browserHelp')}</p><details class="help"><summary>${T('howCopy')}</summary><ol style="padding-left:18px;margin-top:6px"><li>${T('copy1')}</li><li>${T('copy2')}</li><li>${T('copy3')}</li></ol></details>
+ return `<p class="help">${T(st.desktop ? 'browserHelpD' : 'browserHelp')}</p><button class="btn sm" type="button" data-tokenguide style="margin-bottom:10px">📖 ${T('agOpen')}</button>
   <form class="row" data-token><input type="password" placeholder="${T('newToken')}" autocomplete="off" spellcheck="false" style="flex:1;min-width:160px"><button class="btn pri">${T('signIn')}</button></form><p class="err" data-token-err>${esc(UI.tokenErr || '')}</p>`;
+}
+function showTokenGuide() {
+ const step = (n, title, text, pic) => `<div class="tg-step"><span class="tg-n">${n}</span><div><h3>${T(title)}</h3><p>${T(text)}</p></div><div class="tg-pic">${pic}</div></div>`;
+ const bar = (url) => `<div class="tg-bar"><span class="tg-dots"><i></i><i></i><i></i></span><span class="tg-url">${url}</span></div>`;
+ const dev = (side, main) => `<div class="tg-tabs"><span>Elements</span><span>Console</span><span>Sources</span><span>Network</span><span class="on">Application</span></div><div class="tg-dev"><div class="tg-side">${side}</div><div style="overflow:hidden">${main}</div></div>`;
+ const side = `<div class="small dim">Storage</div><div class="in">▸ Local storage</div><div class="in">▸ Session storage</div><div class="in">▾ Cookies</div><div class="in2 tg-hl">https://www.twitch.tv</div>`;
+ const rows = (hl) => `<table class="tg-tbl"><tr><th>Name</th><th>Value</th><th>Domain</th></tr><tr><td>api_token</td><td class="mono">f81c…</td><td>.twitch.tv</td></tr><tr class="${hl ? 'tg-hl' : ''}"><td><b>auth-token</b></td><td class="mono">k3x9q7c2m…</td><td>.twitch.tv</td></tr><tr><td>login</td><td class="mono">yourname</td><td>.twitch.tv</td></tr></table>`;
+ const bg = document.createElement('div'); bg.className = 'modal-bg';
+ bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="${esc(T('agTitle'))}"><button class="btn xs x" data-close>✕ ${T('close')}</button>
+  <h2 style="margin:0 0 6px">${T('agTitle')}</h2><p class="help">${T('agIntro')}</p>
+  ${step(1, 'ag1', 'ag1s', bar('twitch.tv') + '<div class="tg-twitch"><span class="tg-logo"></span><b>Twitch</b><span class="small dim">Following · Browse</span><span class="tg-av" title="signed in"></span></div>')}
+  ${step(2, 'ag2', 'ag2s', '<div class="tg-keys"><span class="tg-key hot">F12</span><span class="dim">eller / or</span><span class="tg-key">Ctrl</span>+<span class="tg-key">Shift</span>+<span class="tg-key">I</span></div>')}
+  ${step(3, 'ag3', 'ag3s', dev(side, rows(false)))}
+  ${step(4, 'ag4', 'ag4s', dev(side, rows(true)))}
+  ${step(5, 'ag5', 'ag5s', `<div class="tg-paste"><span>${T('newToken')}</span><b>${T('signIn')}</b></div>`)}
+  <div class="tg-tip">${T('agTip')}</div></div>`;
+ const onKey = (e) => { if (e.key === 'Escape') close(); };
+ const close = () => { bg.remove(); document.removeEventListener('keydown', onKey); };
+ bg.addEventListener('click', (e) => { if (e.target === bg || e.target.closest('[data-close]')) close(); });
+ document.addEventListener('keydown', onKey);
+ document.body.appendChild(bg); bg.querySelector('[data-close]').focus();
 }
 
 // ---------------------------------------------------------------- inventory
@@ -1348,8 +1416,8 @@ function renderSettings(force) {
  if (UI.stTab === 'system') {
   const a = st.auth, web = st.web;
   h = `<div class="st-grid"><section class="panel"><h2>${T('twitchAcc')}</h2><div class="row" style="justify-content:space-between"><span>${a.status === 'ok' ? Th('loggedAs', `<b>${esc(a.login)}</b>`) : T('notLogged')}</span>${a.status === 'ok' ? `<button class="btn sm dan" data-logout>${T('logout')}</button>` : `<button class="btn sm pri" data-login>${T('loginBtn')}</button>`}</div></section>
-   <section class="panel"><h2>${T('browser')}</h2><p class="help">${T('browserS')}</p>
-    ${web.status === 'ok' ? `<div class="row" style="justify-content:space-between;margin-bottom:10px"><span class="pill ok">✔ ${esc(T('browserOk', web.login))} · ${st.browser.playing ? T('playing') : T('notPlaying')}</span><button class="btn sm" data-webout>${T('logout')}</button></div>` : (a.status === 'ok' ? tokenForm() : `<p class="dim">${T('browserOff')}</p>`)}
+   <section class="panel"><h2>${T(st.desktop ? 'browserD' : 'browser')}</h2><p class="help">${T(st.desktop ? 'browserSD' : 'browserS')}</p>
+    ${web.status === 'ok' ? `<div class="row" style="justify-content:space-between;margin-bottom:10px"><span class="pill ok">✔ ${esc(T('browserOk', web.login))} · ${st.browser.playing ? T('playing') : T('notPlaying')}</span><button class="btn sm" data-webout>${T('logout')}</button></div>` : (a.status === 'ok' || st.desktop ? tokenForm() : `<p class="dim">${T('browserOff')}</p>`)}
     <div id="shotBox" class="${st.browser.hasScreenshot && st.browser.running ? '' : 'hidden'}" style="margin-top:12px"><div class="small dim" style="margin-bottom:6px">${T('liveView')}</div><img id="shot" alt="" style="width:100%;border-radius:8px;border:1px solid var(--seam)"></div></section>
    <section class="panel"><h2>${T('diag')}</h2><p class="help">${T('diagS')}</p><button class="btn" data-copylog>📋 ${T('copyLog')}</button></section>
    <section class="panel"><h2>${T('healthTitle')}</h2>${healthHtml()}</section>
@@ -1455,6 +1523,7 @@ document.addEventListener('click', async (e) => {
  if (t.closest('[data-copylog]')) { try { await navigator.clipboard.writeText(st.logs.join('\n')); toast(T('copied')); } catch (x) { toast(x.message); } return; }
  if (t.closest('[data-login]')) { try { await api('/api/login', {}); } catch (x) { toast(x.message); } return poll(); }
  if (t.closest('[data-logout]')) { if (confirm(T('confirmLogout'))) { await api('/api/logout', {}); poll(); } return; }
+ if (t.closest('[data-tokenguide]')) { showTokenGuide(); return; }
  if (t.closest('[data-webout]')) { if (confirm(T('confirmWebOut'))) { await api('/api/browser-logout', {}); poll(); } return; }
  if (t.dataset.farm !== undefined) { const name = t.dataset.farm; return patch({ priority: inPrio(name) ? prio().filter((p) => lc(p) !== lc(name)) : [...prio(), name] }); }
  if (t.dataset.ign !== undefined) {

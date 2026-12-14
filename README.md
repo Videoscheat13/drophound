@@ -35,6 +35,21 @@ docker compose up -d --build
 docker compose logs -f         # Ctrl+C to stop following
 ```
 
+## Windows app (on your own PC)
+
+Prefer to mine on your own PC while it's on? **DropHound.exe** runs the same miner without Docker:
+
+- Double-click it. An icon appears by the clock, and the dashboard opens in its own window, with no password, reachable only from this PC.
+- Streams play in the PC's own **Chrome** (or Edge if Chrome isn't installed), in a window kept off screen and off the taskbar, muted. The icon's menu can show it.
+- The icon's menu: **Open**, **Pause / Resume**, **Start with Windows**, **Show the browser window**, **Quit**.
+- While mining, the PC doesn't go to sleep (the screen can still turn off). It only mines while the PC is on.
+- Signing in takes two steps: paste your `auth-token` (the dashboard has a step-by-step guide with pictures), then press **Log in with Twitch**. DropHound opens Twitch's activation page in its own browser with the code filled in; press **Activate** and **Authorize**.
+- Your data is in `%LOCALAPPDATA%\DropHound`, so a new DropHound.exe just replaces the old one.
+- Windows may warn the first time ("Windows protected your PC"), because the exe isn't code-signed: **More info → Run anyway**.
+- Don't run it on the same Twitch account as a server copy at the same time: pause one of them.
+
+To build it yourself on Windows (Node 22+): `npm install`, then `cd desktop`, `npm install`, `npm run build`. You get `desktop/dist/DropHound.exe`.
+
 ## Opening the dashboard
 
 By default the dashboard only listens on the machine itself (`127.0.0.1:8080`), so nobody else can reach it. Pick one:
@@ -118,6 +133,7 @@ docker compose down -v           # stop and wipe logins, settings and browser pr
 | `src/twitch.js` | Twitch API client: device login, campaigns, inventory, streams |
 | `src/server.js` | Web server, dashboard password, JSON API |
 | `public/index.html` | The dashboard |
+| `desktop/` | The Windows app: launcher, tray icon and the build script for DropHound.exe |
 
 Running it outside Docker (for testing): `npm install`, then `node src/server.js`. It uses Chrome or Edge if installed; set `CHROME_PATH` to use another Chromium build and `HEADLESS=true` to hide the window.
 

@@ -402,7 +402,21 @@ export class Miner {
       deviceCode: d.device_code,
     };
     this.log(`Login started: enter code ${d.user_code} at ${this.auth.verificationUri}`);
-    this.pollLogin(d.device_code, Math.max(d.interval || 5, 2));
+    this.pollLogin(d.device_code, Math.max(d.interval || 5, 2)).finally(() => this.endActivate(d.device_code));
+    // Windows app with a signed-in browser: open the activation page there with the code filled in.
+    if (this.desktop && this.web.status === 'ok') {
+      this.activating = d.device_code;
+      this.browser.openActivateTab(d.user_code)
+        .then(() => { if (this.activating === d.device_code) this.desktop?.('showBrowser'); })
+        .catch((e) => this.log(`Could not open the activation page: ${e.message}`));
+    }
+  }
+
+  endActivate(deviceCode) {
+    if (!this.activating || this.activating !== deviceCode) return;
+    this.activating = null;
+    this.browser.closeActivateTab().catch(() => {});
+    this.desktop?.('hideBrowser');
   }
 
   async pollLogin(deviceCode, interval) {
@@ -2154,6 +2168,8 @@ export class Miner {
         error: this.auth.error,
       },
       web: this.web,
+      desktop: !!process.env.DH_DESKTOP,
+      activating: !!this.activating,
       browser: {
         running: this.browser.running,
         playing: !!this.watchState?.playing,
