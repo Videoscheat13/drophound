@@ -1,0 +1,12 @@
+{
+  "name": "drophound-desktop-build",
+  "private": true,
+  "description": "Builds DropHound.exe for Windows (not needed to run DropHound in Docker)",
+  "type": "module",
+  "scripts": { "build": "node build.mjs" },
+  "devDependencies": {
+    "esbuild": "0.25.0",
+    "postject": "1.0.0-alpha.6",
+    "resedit": "2.0.3"
+  }
+}

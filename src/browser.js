@@ -32,7 +32,7 @@ const RELOAD_MS = 3 * 3600_000; // a long-open Twitch tab keeps growing: reopen 
 
 export class Browser {
   constructor({ dataDir, log }) {
-    this.profile = path.join(dataDir, 'browser');
+    this.profile = process.env.BROWSER_PROFILE || path.join(dataDir, 'browser');
     this.log = log;
     this.ctx = null;
     this.page = null;
@@ -133,6 +133,8 @@ export class Browser {
           '--disable-background-timer-throttling',
           '--disable-renderer-backgrounding',
           '--disable-backgrounding-occluded-windows',
+          // Extra flags from the environment, e.g. the Windows app opens the window off screen.
+          ...(process.env.BROWSER_ARGS || '').split(' ').filter(Boolean),
         ],
       });
       // Lowest quality to save bandwidth and CPU; skip the mature-content prompt.
@@ -183,6 +185,29 @@ export class Browser {
     await this.ctx.clearCookies();
     await this.page.goto('about:blank').catch(() => {});
     this.channel = null;
+  }
+
+  /**
+   * Windows app: opens Twitch's device activation page in its own tab with the code filled
+   * in, so the user (already signed in here) only presses Activate and Authorize.
+   */
+  async openActivateTab(code) {
+    await this.start();
+    await this.closeActivateTab();
+    const page = await within(this.ctx.newPage(), 20_000, 'opening a tab');
+    this.activatePage = page;
+    await page.goto(`https://www.twitch.tv/activate?device-code=${encodeURIComponent(code)}`, { waitUntil: 'domcontentloaded', timeout: 60_000 }).catch(() => {});
+    await page.bringToFront().catch(() => {});
+    const input = page.locator('input[type="text"]').first();
+    if (await input.waitFor({ timeout: 15_000 }).then(() => true, () => false) && !(await input.inputValue().catch(() => ''))) {
+      await input.fill(code).catch(() => {});
+    }
+  }
+
+  async closeActivateTab() {
+    const p = this.activatePage;
+    this.activatePage = null;
+    if (p && !p.isClosed()) await within(p.close(), 10_000, 'closing the tab').catch(() => {});
   }
 
   async hasAuthCookie() {
