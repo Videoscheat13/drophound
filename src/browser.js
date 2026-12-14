@@ -208,13 +208,25 @@ export class Browser {
       }
       this.channel = login;
       this.loadedAt = Date.now();
+      this.showMore = 0;
       this.lastTime = -1;
     }
+    await page.bringToFront().catch(() => {}); // keep the stream the visible tab
     for (const sel of GATE_BUTTONS) {
       const btn = page.locator(sel).first();
       if (await btn.isVisible().catch(() => false)) await btn.click({ timeout: 3000 }).catch(() => {});
     }
     await this.rejectCookies(page);
+
+    // Followed channels in the sidebar: press "Show more" (a few times per page load) so every
+    // live followed channel is listed, with its "Watch Streak" line.
+    if (Date.now() - this.loadedAt > 20_000 && (this.showMore || 0) < 8) {
+      const more = page.locator('[data-a-target="side-nav-show-more-button"]').first();
+      if (await more.isVisible().catch(() => false)) {
+        await more.click({ timeout: 3000 }).catch(() => {});
+        this.showMore = (this.showMore || 0) + 1;
+      } else this.showMore = 8; // all shown (or no sidebar)
+    }
 
     // Channel points: the bonus chest appears every ~15 min of watching.
     let chestClaimed = false;
@@ -229,9 +241,17 @@ export class Browser {
       const video = document.querySelector('video');
       const signedOut = !!document.querySelector('[data-a-target="login-button"]');
       const points = document.querySelector('[data-test-selector="copo-balance-string"]')?.textContent?.trim() || null;
-      if (!video) return { found: false, signedOut, points };
+      // Twitch's sidebar shows "Watch Streak N" under followed channels: read them per channel.
+      const streaks = {};
+      document.querySelectorAll('a[href^="/"]').forEach((a) => {
+        const m = /watch\s*streak\D{0,4}(\d{1,4})/i.exec(a.textContent || '');
+        if (!m) return;
+        const l = (a.getAttribute('href') || '').slice(1).split(/[/?#]/)[0].toLowerCase();
+        if (/^[a-z0-9_]{2,25}$/.test(l)) streaks[l] = +m[1];
+      });
+      if (!video) return { found: false, signedOut, points, streaks };
       if (video.paused) video.play().catch(() => {});
-      return { found: true, signedOut, points, t: video.currentTime, paused: video.paused };
+      return { found: true, signedOut, points, streaks, t: video.currentTime, paused: video.paused };
     }), 15_000, 'reading the player').catch((e) => {
       if (/timed out|crash|closed/i.test(e.message)) this.crashed = true; // a hung tab: replace it next time
       return { found: false, signedOut: false, points: null, broken: e.message };
@@ -239,7 +259,7 @@ export class Browser {
 
     await this.capture();
     const loading = Date.now() - this.loadedAt < 45_000;
-    const base = { loading, signedIn: !v.signedOut, points: v.points, chestClaimed };
+    const base = { loading, signedIn: !v.signedOut, points: v.points, streaks: v.streaks || {}, chestClaimed };
     if (v.broken) return { ...base, playing: false, broken: true, note: `server browser tab: ${v.broken}` };
     if (!v.found) return { ...base, playing: false, note: 'no video player on the page' };
     const playing = v.t > this.lastTime && !v.paused;
@@ -314,23 +334,41 @@ export class Browser {
   }
 
   /** Opens the drops inventory in a second tab and presses every "Claim Now" button. */
-  async claimAll() {
+  async claimAll(names = [], keepOthers = false) {
     await this.start();
     const page = await this.ctx.newPage();
     let clicked = 0;
     try {
       await page.goto('https://www.twitch.tv/drops/inventory', { waitUntil: 'domcontentloaded', timeout: 60_000 });
-      const buttons = page.getByRole('button', { name: /claim now/i });
-      await buttons.first().waitFor({ timeout: 20_000 }).catch(() => {});
+      await page.getByRole('button', { name: /claim now/i }).first().waitFor({ timeout: 20_000 }).catch(() => {});
+      // Mark the "Claim Now" buttons whose own card names one of the wanted rewards.
+      const marked = await page.evaluate((want) => {
+        const isClaim = (b) => /claim now/i.test(b.textContent || '');
+        let n = 0;
+        for (const b of document.querySelectorAll('button')) {
+          if (!isClaim(b)) continue;
+          for (let el = b.parentElement; el; el = el.parentElement) {
+            if ([...el.querySelectorAll('button')].filter(isClaim).length > 1) break; // left this card
+            const txt = (el.textContent || '').toLowerCase();
+            if (want.some((w) => w && txt.includes(w))) { b.setAttribute('data-dh-claim', '1'); n++; break; }
+          }
+        }
+        return n;
+      }, names.map((x) => String(x).toLowerCase())).catch(() => 0);
+      // No card matched (Twitch shows another name): claim everything, unless some must stay unclaimed.
+      if (!marked && keepOthers) return 0;
+      const buttons = marked ? page.locator('button[data-dh-claim]') : page.getByRole('button', { name: /claim now/i });
       for (let i = 0; i < 20; i++) {
         const btn = buttons.first();
         if (!(await btn.isVisible().catch(() => false))) break;
         await btn.click({ timeout: 5000 });
+        if (marked) await btn.evaluate((b) => b.removeAttribute('data-dh-claim')).catch(() => {}); // next marked one
         clicked++;
         await sleep(3000);
       }
     } finally {
       await page.close().catch(() => {});
+      await this.page?.bringToFront().catch(() => {}); // a background tab stops counting on Twitch
     }
     return clicked;
   }

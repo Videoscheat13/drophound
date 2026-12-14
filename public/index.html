@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DropHound</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='dhg' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%237C4DFF'/%3E%3Cstop offset='1' stop-color='%23C084FC'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='15' fill='url(%23dhg)'/%3E%3Cg fill='%23fff'%3E%3Cpolygon points='15,10 28,21 18,32'/%3E%3Cpolygon points='49,10 36,21 46,32'/%3E%3Cpolygon points='19,21 45,21 48,34 41,46 32,55 23,46 16,34'/%3E%3C/g%3E%3Cg fill='%231E1E22'%3E%3Cpolygon points='22,32 29.5,34.2 23.5,37'/%3E%3Cpolygon points='42,32 34.5,34.2 40.5,37'/%3E%3Cpolygon points='27.5,45 36.5,45 32,50.5'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap">
 <style>
@@ -227,6 +228,31 @@ input[type=file]{font-size:13px}
 .pill.vio{color:var(--acc2);background:var(--accT)}
 body:not(.dark) .pill.vio{color:var(--acc)}
 .pill.warn{color:var(--warn);background:var(--warnT)}
+.q-fold{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:6px;padding:10px 14px;border:1px dashed var(--line2);border-radius:12px;background:none;color:var(--dim);font:inherit;font-size:13px;cursor:pointer}
+.q-fold:hover{color:var(--ink);border-color:var(--acc)}.q-fold .chev{transition:transform .15s}.q-fold.open .chev{transform:rotate(90deg)}.q-item.q-fin{opacity:.7}
+.sk-list{border-top:1px solid var(--line)}
+.sk-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.sk-n{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}.sk-n b{font-weight:600}.sk-n .pill.fire{margin-left:0}
+.sk-live,.sk-off{width:8px;height:8px;border-radius:50%;flex:none;background:var(--bad)}.sk-off{background:var(--line2)}
+.sk-done{font-size:11px;padding:1px 7px}.sk-st{font-size:12px;color:var(--dim);white-space:nowrap}
+.sk-sugg{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:14px}.sk-sugg>span{font-size:12px;color:var(--dim);margin-right:2px}
+.sk-chip{display:inline-flex;align-items:center;gap:5px;border:1px dashed var(--line2);background:none;color:var(--ink);font:inherit;font-size:12.5px;border-radius:999px;padding:4px 10px;cursor:pointer}
+.sk-chip:hover{border-color:var(--acc);color:var(--acc2)}.sk-chip b{color:var(--acc2)}.fire-t{color:#F97316;font-size:11.5px}
+.pill.fire{color:#F97316;background:rgba(249,115,22,.13);padding:1px 7px;margin-left:4px;vertical-align:1px}
+.plan{display:grid;gap:8px}.plan-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--s2)}
+.plan-row.now{border-color:var(--acc)}.plan-row .q-body{flex:1;min-width:0}.plan-row .q-body b,.plan-row .q-body small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plan-r{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;align-items:center}
+.cal{overflow-x:auto}.cal-in{position:relative;min-width:760px}
+.cal-row{display:grid;grid-template-columns:230px minmax(0,1fr);gap:12px;align-items:center;min-height:46px;border-bottom:1px solid var(--line)}
+.cal-l{display:flex;align-items:center;gap:10px;min-width:0}.cal-l .q-body{min-width:0}.cal-l b,.cal-l small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cal-t{position:relative;height:30px}.cal-h .cal-t{height:22px}.cal-h .cal-t span{position:absolute;top:2px;font-size:11px;color:var(--dim);white-space:nowrap;padding-left:4px;border-left:1px solid var(--line)}
+.cal-bar{position:absolute;top:9px;height:12px;border-radius:999px;background:var(--s3)}
+.cal-row.ok .cal-bar,.cal-row.idle .cal-bar{background:var(--accT)}.cal-row.done .cal-bar{background:var(--goodT)}.cal-row.miss .cal-bar{background:var(--warnT)}.cal-row.ended{opacity:.55}
+.cal-plan{position:absolute;top:9px;height:12px;border-radius:999px;background:var(--acc)}.cal-row.miss .cal-plan{background:var(--warn)}
+.cal-lab{position:absolute;top:-6px;font-size:11px;color:var(--dim);white-space:nowrap;padding-left:2px}
+.cal-now{position:absolute;top:0;bottom:0;left:calc(230px + 12px + (100% - 242px) * var(--now) / 100);width:2px;background:var(--bad);opacity:.7;pointer-events:none}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}.seg button{border:0;background:none;color:var(--dim);font:inherit;font-size:12px;padding:4px 10px;cursor:pointer}.seg button.on{background:var(--accT);color:var(--acc2)}
+@media(max-width:700px){.cal-row{grid-template-columns:150px minmax(0,1fr)}.cal-now{left:calc(150px + 12px + (100% - 162px) * var(--now) / 100)}}
 .mini{height:5px;border-radius:999px;background:var(--s3);overflow:hidden;margin-top:5px}.mini div{height:100%;background:var(--acc);border-radius:999px}.mini.done div{background:var(--good)}
 .thumb{width:60px;height:80px;border-radius:8px;flex:none;display:grid;place-items:center;color:#fff;font-weight:700;font-size:18px}
 .thumb.sm{width:36px;height:48px;font-size:12px;border-radius:7px}.thumb.xs{width:28px;height:37px;font-size:10px;border-radius:5px}
@@ -405,6 +431,22 @@ body{display:grid;grid-template-columns:248px minmax(0,1fr);min-height:100vh}
 .sb{grid-column:1;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:24px;padding:22px 14px 16px;background:var(--s1);border-right:1px solid var(--line);z-index:60;overflow-y:auto}
 body.dark .sb{background:#0E0E14}
 .wrap{grid-column:2;max-width:1320px;width:100%;margin:0 auto;padding:30px 34px 60px}
+@media (min-width:1700px){.wrap{max-width:1760px;margin:0}}
+.inv.list{display:flex;flex-direction:column;gap:6px}
+.inv.list .ir{display:grid;grid-template-columns:auto minmax(0,1.4fr) minmax(0,1fr) auto auto auto;align-items:center;gap:12px;padding:8px 12px;background:var(--s1);border:1px solid var(--line);border-radius:12px}
+.inv.list .ir.now{border-color:var(--vio)}
+.inv.list .ir .nm{min-width:0}.inv.list .ir .nm b,.inv.list .ir .nm small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.inv.list .ir .nm small{color:var(--dim);font-size:12px}
+.inv.list .ir .mini{min-width:80px}
+@media (max-width:860px){.inv.list .ir{grid-template-columns:auto minmax(0,1fr) auto}.inv.list .ir .hide-s{display:none}}
+.viewsw{display:inline-flex;gap:4px;margin-left:auto}
+.hist-f{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.hist-f select,.hist-f input{height:30px;font-size:12px;padding:0 8px}
+.hist-f .grow{flex:1}
+.months{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.months span{background:var(--s2);border-radius:8px;padding:4px 9px;font-size:12px;color:var(--dim)}.months b{color:var(--ink);margin-left:4px}
+.cm-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;margin-top:8px}
+.cm-row select{height:30px}
 .sb .brand{padding:0 8px;font-size:17px;gap:11px}
 .sb .logo{width:36px;height:36px;border-radius:11px}
 .sb .logo svg{width:19px;height:19px}
@@ -503,6 +545,7 @@ body:not(.dark) .tile .ti{color:var(--acc)}
  <symbol id="i-inv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7 12 3 4 7l8 4 8-4z"/><path d="M4 7v10l8 4 8-4V7M12 11v10"/></symbol>
  <symbol id="i-set" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></symbol>
  <symbol id="i-ana" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+ <symbol id="i-cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M7 14h3M7 17h6"/></symbol>
  <symbol id="i-help" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4M12 17h.01"/></symbol>
  <symbol id="i-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></symbol>
  <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.8v14.4a1 1 0 0 0 1.5.86l11.6-7.2a1 1 0 0 0 0-1.72L8.5 3.94A1 1 0 0 0 7 4.8z"/></symbol>
@@ -517,7 +560,7 @@ body:not(.dark) .tile .ti{color:var(--acc)}
 </svg>
 
 <aside class="sb">
- <div class="brand"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12l3 6-9 12L3 9z"/><path d="M3 9h18M12 21 8.5 9 12 3l3.5 6z"/></svg></span><span>DropHound</span></div>
+ <div class="brand"><span class="logo"><svg viewBox="0 0 64 64" aria-hidden="true" style="width:100%;height:100%"><g fill="#fff"><polygon points="15,10 28,21 18,32"/><polygon points="49,10 36,21 46,32"/><polygon points="19,21 45,21 48,34 41,46 32,55 23,46 16,34"/></g><g fill="#1E1E22"><polygon points="22,32 29.5,34.2 23.5,37"/><polygon points="42,32 34.5,34.2 40.5,37"/><polygon points="27.5,45 36.5,45 32,50.5"/></g></svg></span><span>DropHound</span></div>
  <div class="sb-l" data-t="menu"></div>
  <nav class="nav" id="sideTabs"></nav>
  <div class="sb-foot">
@@ -560,6 +603,15 @@ body:not(.dark) .tile .ti{color:var(--acc)}
   </div>
  </section>
 
+ <!-- CALENDAR -->
+ <section data-page="calendar" class="hidden">
+  <div class="page-h"><h1 data-t="calendar"></h1><p id="calSub"></p></div>
+  <div class="stack">
+   <section class="panel"><h2><span data-t="planTitle"></span><span class="r" id="planHead"></span></h2><p class="help" data-t="planHelp"></p><div id="planList"></div></section>
+   <section class="panel"><h2><span data-t="calTitle"></span><span class="r" id="calFilter"></span></h2><div class="cal" id="cal"></div></section>
+  </div>
+ </section>
+
  <!-- SETTINGS -->
  <section data-page="settings" class="hidden">
   <div class="page-h"><h1 data-t="settings"></h1></div>
@@ -571,7 +623,7 @@ body:not(.dark) .tile .ti{color:var(--acc)}
   <div class="page-h"><h1 data-t="analytics"></h1></div>
   <div class="grid g-two">
    <section class="panel"><h2 data-t="dropStats"></h2><div class="an-stats" id="anStats"></div><h3 class="small dim" style="margin-bottom:6px" data-t="claimsByGame"></h3><div id="byGame"></div></section>
-   <section class="panel"><h2><span data-t="dropHistory"></span><span class="r" id="histCount"></span></h2><div id="history"></div><div class="pager" id="pager"></div></section>
+   <section class="panel"><h2><span data-t="dropHistory"></span><span class="r" id="histCount"></span></h2><div class="hist-f" id="histF"></div><div id="history"></div><div class="pager" id="pager"></div><div class="months" id="histMonths"></div></section>
    <section class="panel"><h2 data-t="pointsOverTime"></h2>
     <div class="row" style="margin-bottom:12px"><select id="potCh"></select><span class="row" id="potRange"></span></div>
     <div class="fig" id="potFig"><svg id="potSvg" role="img"></svg><div class="tip hidden" id="potTip"></div><p class="empty hidden" id="potEmpty" data-t="noPointsYet"></p></div>
@@ -630,7 +682,7 @@ const L = {
   confirmLogout:'Log ud af Twitch?', confirmWebOut:'Log server-browseren ud af Twitch?',
   bkTitle:'Backup og gendannelse', bkHelp:'Gemmer dine indstillinger, drop-historik, statistik og kanalpoint. Twitch-login og auth-token kommer aldrig med i en backup.', bkDownload:'Download backup', bkCsv:'Eksportér drop-historik (CSV)', bkAuto:'Automatiske backups (én om dagen, de seneste 14 gemmes)', bkNone:'Ingen automatiske backups endnu. Den første laves i løbet af få minutter.', bkRestore:'Gendan fra fil', bkRestoreHelp:'Historikken flettes sammen med den nuværende, så intet går tabt. Den nuværende tilstand gemmes først.', bkSettings:'Indstillinger', bkHistory:'Historik og statistik', bkPick:'Vælg backup-fil…', bkGo:'Gendan', bkConfirm:'Gendan fra {0}?', bkDone:'Gendannet: {0} drops tilføjet{1}.', bkSetDone:', indstillinger gendannet', bkBad:'Filen kunne ikke læses som en backup.',
   browseTitle:'Gennemse kategorier', browseHelp:'Kategorierne fra Twitchs egen Gennemse-side, flest seere først. Søg, og tryk Farm for at sætte et spil på listen.', catSearch:'Søg efter kategori…', farmIt:'+ Farm', onList:'✓ Farmes', excl:'Udeluk', excluded:'Udelukket', noCats:'Ingen kategorier fundet.', loadingCats:'Henter kategorier…', hasDrops:'DROPS',
-  st: { starting:'Starter', notLoggedIn:'Ikke logget ind', paused:'Farming er på pause', needBrowser:'Log server-browseren ind for at begynde', noCampaigns:'Ingen kampagner fundet endnu', nothing:'Intet at se: ingen uindløste drops til dine spil', noLive:'Ingen live streams med drops til dine spil lige nu', watching:'Ser: {0}', idleWatching:'Idle watch: {0}', opening:'Åbner {0}…', error:'Fejl: {0} (prøver igen)', idleNoChannel:'Idle watch er slået til, men ingen favoritkanal er live' },
+  st: { starting:'Starter', notLoggedIn:'Ikke logget ind', paused:'Farming er på pause', needBrowser:'Log server-browseren ind for at begynde', noCampaigns:'Ingen kampagner fundet endnu', nothing:'Intet at se: ingen uindløste drops til dine spil', noLive:'Ingen live streams med drops til dine spil lige nu', watching:'Ser: {0}', idleWatching:'Idle watch: {0}', streakWatching:'Watch streak: {0}', opening:'Åbner {0}…', error:'Fejl: {0} (prøver igen)', idleNoChannel:'Idle watch er slået til, men ingen favoritkanal er live' },
  },
  en: {
   main:'Main', inventory:'Inventory', settings:'Settings', analytics:'Analytics', help:'Help', accounts:'Accounts', connected:'Connected', disconnected:'Disconnected',
@@ -667,14 +719,14 @@ const L = {
   confirmLogout:'Log out of Twitch?', confirmWebOut:'Sign the server browser out of Twitch?',
   bkTitle:'Backup and restore', bkHelp:'Saves your settings, drop history, statistics and channel points. The Twitch login and auth-token are never included in a backup.', bkDownload:'Download backup', bkCsv:'Export drop history (CSV)', bkAuto:'Automatic backups (one a day, newest 14 kept)', bkNone:'No automatic backups yet. The first one is made within a few minutes.', bkRestore:'Restore from file', bkRestoreHelp:'History is merged with what’s here, so nothing is lost. The current state is saved first.', bkSettings:'Settings', bkHistory:'History and statistics', bkPick:'Choose backup file…', bkGo:'Restore', bkConfirm:'Restore from {0}?', bkDone:'Restored: {0} drops added{1}.', bkSetDone:', settings restored', bkBad:'The file could not be read as a backup.',
   browseTitle:'Browse categories', browseHelp:'The categories from Twitch\u2019s own Browse page, most viewers first. Search, then press Farm to put a game on your list.', catSearch:'Search categories…', farmIt:'+ Farm', onList:'✓ Farming', excl:'Exclude', excluded:'Excluded', noCats:'No categories found.', loadingCats:'Loading categories…', hasDrops:'DROPS',
-  st: { starting:'Starting', notLoggedIn:'Not logged in', paused:'Mining is paused', needBrowser:'Sign in the server browser to start watching', noCampaigns:'No campaigns found yet', nothing:'Nothing to watch: no unclaimed drops for your games', noLive:'No live drops-enabled streams for your games right now', watching:'Watching: {0}', idleWatching:'Idle watch: {0}', opening:'Opening {0}…', error:'Error: {0} (retrying)', idleNoChannel:'Idle watch is on, but none of your favourite channels is live' },
+  st: { starting:'Starting', notLoggedIn:'Not logged in', paused:'Mining is paused', needBrowser:'Sign in the server browser to start watching', noCampaigns:'No campaigns found yet', nothing:'Nothing to watch: no unclaimed drops for your games', noLive:'No live drops-enabled streams for your games right now', watching:'Watching: {0}', idleWatching:'Idle watch: {0}', streakWatching:'Watch streak: {0}', opening:'Opening {0}…', error:'Error: {0} (retrying)', idleNoChannel:'Idle watch is on, but none of your favourite channels is live' },
  },
 };
 Object.assign(L.da.st, { scheduled:'Uden for tidsplanen; farming starter kl. {0}', dailyWatching:'Daglig visning: {0}' });
 Object.assign(L.en.st, { scheduled:'Outside the schedule; mining starts at {0}', dailyWatching:'Daily watch: {0}' });
 Object.assign(L.da, {
  advTitle:'Avanceret farming', dropTypes:'Drop-typer der farmes', tItem:'Genstande (in-game)', tBadge:'Badges', tEmote:'Emotes', tOther:'Andet',
- sortMode:'Rækkefølge', sortList:'Min spilliste', sortDeadline:'Kortest tid tilbage først', sortReward:'Efter belønningstype', rewardOrder:'Belønningstyper, vigtigste først',
+ sortMode:'Rækkefølge', sortList:'Min spilliste', sortDeadline:'Kortest tid tilbage først', sortClosest:'Tættest på næste drop', sortReward:'Efter belønningstype', rewardOrder:'Belønningstyper, vigtigste først',
  preferSmall:'Foretræk små streamere', preferSmallS:'Vælg kanalen med færrest seere i stedet for flest', autoAdd:'Tilføj linkede spil automatisk', autoAddS:'Spil med en linket, aktiv kampagne sættes nederst på din liste',
  refreshMin:'Tjek kampagner hver', minutes:'min',
  schedTitle:'Tidsplan', schedHelp:'Farm kun mellem disse tidspunkter (dansk tid). Uden for tidsrummet lukker server-browseren for at spare ressourcer.', schedOn:'Brug tidsplan', schedFrom:'Fra', schedTo:'Til',
@@ -693,7 +745,7 @@ Object.assign(L.da, {
 });
 Object.assign(L.en, {
  advTitle:'Advanced mining', dropTypes:'Drop types to farm', tItem:'Items (in-game)', tBadge:'Badges', tEmote:'Emotes', tOther:'Other',
- sortMode:'Order', sortList:'My games list', sortDeadline:'Least time left first', sortReward:'By reward type', rewardOrder:'Reward types, most important first',
+ sortMode:'Order', sortList:'My games list', sortDeadline:'Least time left first', sortClosest:'Closest to next drop', sortReward:'By reward type', rewardOrder:'Reward types, most important first',
  preferSmall:'Prefer small streamers', preferSmallS:'Pick the channel with the fewest viewers instead of the most', autoAdd:'Add linked games automatically', autoAddS:'Games with a linked, active campaign go to the bottom of your list',
  refreshMin:'Check campaigns every', minutes:'min',
  schedTitle:'Schedule', schedHelp:'Only mine between these times (server time). Outside them the server browser closes to save resources.', schedOn:'Use schedule', schedFrom:'From', schedTo:'To',
@@ -710,8 +762,12 @@ Object.assign(L.en, {
  betsTitle:'Predictions', betWon:'Won', betLost:'Lost', betNet:'Net', betNone:'No bets yet.', betRes:{ WIN:'Won', LOSE:'Lost', REFUND:'Refunded', PENDING:'Pending', UNKNOWN:'Unknown' }, outcome:'Pick', amount:'Stake',
  typeFilter:'Types', details:'Details', dates:'Period', channelsOnly:'Only these channels', anyChannel:'Any drops-enabled channel', close:'Close', openTwitch:'Open on Twitch',
 });
-Object.assign(L.da, { menu:'Menu', sMineOnly:'Mine kun', mineOnlyHelp:'Vælg hvilke slags belønninger mineren skal gå efter. Kampagner uden drops af de valgte typer springes over. Tryk på en type for kun at mine den; tryk på flere for at kombinere.', mAll:'Alt', mAllS:'Alle typer', mtItem:'Genstande', mtBadge:'Badges', mtEmote:'Emotes', mtOther:'Andet', availN:'{0} tilgængelige', mineNowOn:'Mineren går nu efter: {0}', invCamps:'Kampagner', noManual:'Ingen drops venter på at blive indløst.', seenTag:'Ikke på din liste', seenTip:'Fundet på en anden streamers kanal. Tryk Farm for at tilføje spillet.', tryTag:'Prøves', tryTip:'Mineren ser den i ca. 10 min. Tæller Twitch minutterne, farmes den videre. Ellers springes spillet over i 24 timer.', tryNew:'Prøv nye kampagner automatisk', tryNewS:'Kampagner fundet på andre spils streams prøves i 10 min efter dine egne spil. Tæller Twitch med, farmes de.', nowMining:'Miner nu', idleNow:'Ser for kanalpoint', watchedToday:'Set i dag', onTwitch:'Åbn på Twitch', campSteps:'{0} af {1} drops hentet', miningNow:'Miner nu', pauseBtn:'Sæt på pause', resumeBtn:'Fortsæt mining', skipBtn:'Spring spil over', idleBtn:'Kun kanalpoint', idleOnBtn:'Tilbage til drops', nothingNow:'Venter', pausedHero:'Mineren holder pause', pausedHeroS:'Tryk Fortsæt for at mine igen.', invCount:'{0} af {1} kampagner', chestsSub:'{0} kister i dag', ptsTotal:'{0} i alt', noCampaignTag:'Ingen kampagne', cgTitle:'Spil med en kampagne lige nu ({0})', cgAll:'Tilføj alle', p10:'Pause i 10 min', p60:'Pause i 1 time', pMid:'Pause til midnat', pForever:'Pause til jeg fortsætter', pausedUntil:'På pause til {0}', preferFollowed:'Foretræk kanaler du følger', preferFollowedS:'Blandt kanaler med drops vælges dem du følger først.', chPick:'tryk på en kanal for at se den', chGo:'Se', chGoTip:'Se {0} i stedet (samme kampagne, så drop-minutterne tæller stadig)', chPtsAllTip:'Dine kanalpoint i alt på de kanaler mineren har set', chPtsTip:'Dine kanalpoint på denne kanal (sidst set af mineren)', cgHelp:'Spil der har en Twitch-kampagne lige nu og ikke er på din liste. Tryk + for at farme dem.', cgEmpty:'Ingen kampagner fundet endnu. Listen fyldes, når søgningen har kørt.', cgLinked:'Tilknyttet', cgN:'{0} kampagner', cgNone:'Alle spil med en kampagne er allerede på listen.', cgNoMatch:'Intet spil med en kampagne passer. Tryk Enter for at tilføje det alligevel.', elsewhere:'Twitch tæller {0} i stedet', elsewhereTip:'Twitch tæller drop-minutter på én kanal pr. konto. Din konto ser {0} et andet sted (fx på din PC eller telefon). Luk den stream, så tæller mineren.' });
-Object.assign(L.en, { menu:'Menu', sMineOnly:'Mine only', mineOnlyHelp:'Pick which kinds of rewards the miner goes for. Campaigns without drops of the chosen types are skipped. Tap a type to mine only that; tap more to combine.', mAll:'All', mAllS:'Every type', mtItem:'Items', mtBadge:'Badges', mtEmote:'Emotes', mtOther:'Other', availN:'{0} available', mineNowOn:'The miner now goes for: {0}', invCamps:'Campaigns', noManual:'No drops are waiting to be claimed.', seenTag:'Not on your list', seenTip:'Found on another streamer’s channel. Press Farm to add the game.', tryTag:'Will be tried', tryTip:'The miner watches it for about 10 min. If Twitch counts the minutes, it keeps farming; otherwise the game is skipped for 24 h.', tryNew:'Try new campaigns automatically', tryNewS:'Campaigns found on other games’ streams get a 10-minute try after your own games. If Twitch counts the minutes, they’re farmed.', nowMining:'Now mining', idleNow:'Watching for channel points', watchedToday:'Watched today', onTwitch:'Open on Twitch', campSteps:'{0} of {1} drops claimed', miningNow:'Mining now', pauseBtn:'Pause', resumeBtn:'Resume mining', skipBtn:'Skip game', idleBtn:'Points only', idleOnBtn:'Back to drops', nothingNow:'Waiting', pausedHero:'The miner is paused', pausedHeroS:'Press Resume to start mining again.', invCount:'{0} of {1} campaigns', chestsSub:'{0} chests today', ptsTotal:'{0} total', noCampaignTag:'No campaign', cgTitle:'Games with a campaign now ({0})', cgAll:'Add all', p10:'Pause for 10 min', p60:'Pause for 1 hour', pMid:'Pause until midnight', pForever:'Pause until I resume', pausedUntil:'Paused until {0}', preferFollowed:'Prefer channels you follow', preferFollowedS:'Among channels with drops, the ones you follow are picked first.', chPick:'click a channel to watch it', chGo:'Watch', chGoTip:'Watch {0} instead (same campaign, so drop minutes keep counting)', chPtsAllTip:'Your channel points in total on the channels the miner has watched', chPtsTip:'Your channel points on this channel (last seen by the miner)', cgHelp:'Games with a Twitch campaign right now that aren’t on your list. Press + to farm them.', cgEmpty:'No campaigns found yet. The list fills in once the search has run.', cgLinked:'Linked', cgN:'{0} campaigns', cgNone:'Every game with a campaign is already on your list.', cgNoMatch:'No game with a campaign matches. Press Enter to add it anyway.', elsewhere:'Twitch counts {0} instead', elsewhereTip:'Twitch counts drop minutes on one channel per account. Your account is watching {0} somewhere else (your PC or phone, for example). Close that stream and the miner gets counted.' });
+Object.assign(L.da, { afterList:'Derefter: spil med en kampagne', afterListS:'Når spillene på listen er færdige eller ikke kan ses, farmes alle spil under "Spil med en kampagne lige nu": linkede først, så dem der prøves, så ikke-linkede (springes over i 6 timer, hvis Twitch ikke tæller).', nNewCamp:'Besked om nye kampagner', nNewCampS:'Når en ny kampagne dukker op for et spil på din liste eller med linket konto.', autoClaim:'Indløs drops automatisk', autoClaimS:'Slå fra for selv at trykke Claim på Twitch. Kan også vælges pr. spil og pr. kampagne under Detaljer i Inventar.', claimMode:'Indløsning', cmGame:'For alle kampagner i {0}', cmCamp:'Kun denne kampagne', cmInherit:'Arv ({0})', cmAuto:'Automatisk', cmManual:'Selv', byChoice:'Du har valgt at indløse selv', selLinked:'Tilføj linkede', tgTitle:'Telegram', tgHelp:'Få de samme beskeder på Telegram. Lav en bot hos @BotFather, send /start til den, og find dit chat-id hos @userinfobot.', tgToken:'Bot-token', tgChat:'Chat-id', tgSaved:'Gemt (skriv for at skifte)', tgRemove:'Fjern Telegram', tgTestOk:'Testbesked sendt. Tjek Telegram.', tgFirst:'Gem token og chat-id først.', fUpcoming:'Kommende', viewCards:'Kort', viewList:'Liste', hAllGames:'Alle spil', hFrom:'Fra dato', hExport:'Eksportér CSV', hClear:'Ryd historik', hClearQ:'Slet hele drop-historikken ({0} drops)? Dine drops på Twitch påvirkes ikke.', hCleared:'Historikken er ryddet', hNone:'Ingen drops passer til filteret.', hMonths:'Pr. måned', hShown:'{0} vist',
+ menu:'Menu', farmUnlinked:'Farm også kampagner der ikke er linket', farmUnlinkedS:'Kommer efter de linkede. Tæller Twitch ikke minutterne uden link, springes kampagnen over i 6 timer. Færdige drops kan hentes, når du linker kontoen.', sMineOnly:'Mine kun', mineOnlyHelp:'Vælg hvilke slags belønninger mineren skal gå efter. Kampagner uden drops af de valgte typer springes over. Tryk på en type for kun at mine den; tryk på flere for at kombinere.', mAll:'Alt', mAllS:'Alle typer', mtItem:'Genstande', mtBadge:'Badges', mtEmote:'Emotes', mtOther:'Andet', availN:'{0} tilgængelige', mineNowOn:'Mineren går nu efter: {0}', invCamps:'Kampagner', noManual:'Ingen drops venter på at blive indløst.', seenTag:'Ikke på din liste', seenTip:'Fundet på en anden streamers kanal. Tryk Farm for at tilføje spillet.', tryTag:'Prøves', tryTip:'Mineren ser den i ca. 10 min. Tæller Twitch minutterne, farmes den videre. Ellers springes spillet over i 24 timer.', tryNew:'Prøv nye kampagner automatisk', tryNewS:'Kampagner fundet på andre spils streams prøves i 10 min efter dine egne spil. Tæller Twitch med, farmes de.', nowMining:'Miner nu', idleNow:'Ser for kanalpoint', watchedToday:'Set i dag', onTwitch:'Åbn på Twitch', campSteps:'{0} af {1} drops hentet', miningNow:'Miner nu', pauseBtn:'Sæt på pause', resumeBtn:'Fortsæt mining', skipBtn:'Spring spil over', idleBtn:'Kun kanalpoint', idleOnBtn:'Tilbage til drops', nothingNow:'Venter', pausedHero:'Mineren holder pause', pausedHeroS:'Tryk Fortsæt for at mine igen.', invCount:'{0} af {1} kampagner', chestsSub:'{0} kister i dag', ptsTotal:'{0} i alt', noCampaignTag:'Ingen kampagne', cgTitle:'Spil med en kampagne lige nu ({0})', cgAll:'Tilføj alle', p10:'Pause i 10 min', p60:'Pause i 1 time', pMid:'Pause til midnat', pForever:'Pause til jeg fortsætter', pausedUntil:'På pause til {0}', preferFollowed:'Foretræk kanaler du følger', preferFollowedS:'Blandt kanaler med drops vælges dem du følger først.', chPick:'tryk på en kanal for at se den', chGo:'Se', chGoTip:'Se {0} i stedet (samme kampagne, så drop-minutterne tæller stadig)', chPtsAllTip:'Dine kanalpoint i alt på de kanaler mineren har set', chPtsTip:'Dine kanalpoint på denne kanal (sidst set af mineren)', cgHelp:'Spil der har en Twitch-kampagne lige nu og ikke er på din liste. Tryk + for at farme dem.', cgEmpty:'Ingen kampagner fundet endnu. Listen fyldes, når søgningen har kørt.', cgLinked:'Tilknyttet', cgN:'{0} kampagner', cgNone:'Alle spil med en kampagne er allerede på listen.', cgNoMatch:'Intet spil med en kampagne passer. Tryk Enter for at tilføje det alligevel.', elsewhere:'Twitch tæller {0} i stedet', elsewhereTip:'Twitch tæller drop-minutter på én kanal pr. konto. Din konto ser {0} et andet sted (fx på din PC eller telefon). Luk den stream, så tæller mineren.' });
+Object.assign(L.en, { afterList:'Then: games with a campaign', afterListS:'When the games on your list are done or can’t be watched, every game under "Games with a campaign now" is farmed: linked first, then ones to try, then unlinked (skipped for 6 hours if Twitch doesn’t count).', nNewCamp:'New campaigns', nNewCampS:'When a new campaign shows up for a game on your list or with a linked account.', autoClaim:'Claim drops automatically', autoClaimS:'Turn off to press Claim on Twitch yourself. Can also be set per game and per campaign under Details in Inventory.', claimMode:'Claiming', cmGame:'For every campaign of {0}', cmCamp:'This campaign only', cmInherit:'Inherit ({0})', cmAuto:'Automatic', cmManual:'Myself', byChoice:'You chose to claim this yourself', selLinked:'Add linked', tgTitle:'Telegram', tgHelp:'Get the same notifications on Telegram. Create a bot with @BotFather, send /start to it, and get your chat id from @userinfobot.', tgToken:'Bot token', tgChat:'Chat id', tgSaved:'Saved (type to replace)', tgRemove:'Remove Telegram', tgTestOk:'Test message sent. Check Telegram.', tgFirst:'Save the token and chat id first.', fUpcoming:'Upcoming', viewCards:'Cards', viewList:'List', hAllGames:'All games', hFrom:'From date', hExport:'Export CSV', hClear:'Clear history', hClearQ:'Delete the whole drop history ({0} drops)? Your drops on Twitch are not affected.', hCleared:'History cleared', hNone:'No drops match the filter.', hMonths:'Per month', hShown:'{0} shown',
+ menu:'Menu', farmUnlinked:'Also farm campaigns that aren\'t linked', farmUnlinkedS:'They come after the linked ones. If Twitch doesn\'t count the minutes without a link, the campaign is skipped for 6 hours. Finished drops can be claimed once you link the account.', sMineOnly:'Mine only', mineOnlyHelp:'Pick which kinds of rewards the miner goes for. Campaigns without drops of the chosen types are skipped. Tap a type to mine only that; tap more to combine.', mAll:'All', mAllS:'Every type', mtItem:'Items', mtBadge:'Badges', mtEmote:'Emotes', mtOther:'Other', availN:'{0} available', mineNowOn:'The miner now goes for: {0}', invCamps:'Campaigns', noManual:'No drops are waiting to be claimed.', seenTag:'Not on your list', seenTip:'Found on another streamer’s channel. Press Farm to add the game.', tryTag:'Will be tried', tryTip:'The miner watches it for about 10 min. If Twitch counts the minutes, it keeps farming; otherwise the game is skipped for 24 h.', tryNew:'Try new campaigns automatically', tryNewS:'Campaigns found on other games’ streams get a 10-minute try after your own games. If Twitch counts the minutes, they’re farmed.', nowMining:'Now mining', idleNow:'Watching for channel points', watchedToday:'Watched today', onTwitch:'Open on Twitch', campSteps:'{0} of {1} drops claimed', miningNow:'Mining now', pauseBtn:'Pause', resumeBtn:'Resume mining', skipBtn:'Skip game', idleBtn:'Points only', idleOnBtn:'Back to drops', nothingNow:'Waiting', pausedHero:'The miner is paused', pausedHeroS:'Press Resume to start mining again.', invCount:'{0} of {1} campaigns', chestsSub:'{0} chests today', ptsTotal:'{0} total', noCampaignTag:'No campaign', cgTitle:'Games with a campaign now ({0})', cgAll:'Add all', p10:'Pause for 10 min', p60:'Pause for 1 hour', pMid:'Pause until midnight', pForever:'Pause until I resume', pausedUntil:'Paused until {0}', preferFollowed:'Prefer channels you follow', preferFollowedS:'Among channels with drops, the ones you follow are picked first.', chPick:'click a channel to watch it', chGo:'Watch', chGoTip:'Watch {0} instead (same campaign, so drop minutes keep counting)', chPtsAllTip:'Your channel points in total on the channels the miner has watched', chPtsTip:'Your channel points on this channel (last seen by the miner)', cgHelp:'Games with a Twitch campaign right now that aren’t on your list. Press + to farm them.', cgEmpty:'No campaigns found yet. The list fills in once the search has run.', cgLinked:'Linked', cgN:'{0} campaigns', cgNone:'Every game with a campaign is already on your list.', cgNoMatch:'No game with a campaign matches. Press Enter to add it anyway.', elsewhere:'Twitch counts {0} instead', elsewhereTip:'Twitch counts drop minutes on one channel per account. Your account is watching {0} somewhere else (your PC or phone, for example). Close that stream and the miner gets counted.' });
+Object.assign(L.da, { calendar:'Kalender', calSub:'Hvornår dine kampagner kører, og hvornår mineren regner med at være færdig.', planTitle:'Plan', planHelp:'Rækkefølgen mineren farmer i, regnet frem i tiden, som om den ser uden pause. Med planlæggeren slået til rykker den en kampagne frem, hvis det redder flere drops.', planEmpty:'Intet at farme lige nu.', planOk:'Færdig ca. {0}', planMiss:'{0} af {1} når det ikke', planNow:'Miner nu', planStart:'Starter ca. {0}', planOn:'Planlægger til', planOff:'Planlægger fra', planNeed:'{0} tilbage', calTitle:'Tidslinje', calMine:'Mine spil', calAll:'Alle', calEmpty:'Ingen kampagner at vise.', calToday:'Nu', calUpcoming:'Starter {0}', calEnded:'Slut', calDone:'Alt hentet', calNotPlanned:'Ikke i planen', calLeft:'{0} drops tilbage', plTitle:'Deadline-planlægger', plHelp:'Regner ud, om dine drops kan nå at blive færdige, før kampagnerne slutter. Drops der ikke kan nås, selv hvis mineren ser uden pause fra nu, springes over.', plOn:'Planlæg efter deadlines', plOnS:'Rykker en kampagne frem i køen (inden for samme gruppe), hvis det betyder flere drops i alt.', plWarn:'Advar når drops ikke når det', plWarnS:'Skriver i loggen og sender besked (Discord/Telegram), højst hver 12. time pr. kampagne.', plSee:'Se planen i Kalender', nDeadline:'Drops der ikke når det', nDeadlineS:'Når planlæggeren ser, at drops på din liste ikke bliver færdige i tide.', skTitle:'Watch streak', skHelp:'Twitch giver ekstra kanalpoint, når du ser en kanal flere streams i træk. Mineren kigger forbi hver kanal på listen én gang pr. stream og stopper, så snart Twitch giver streak-bonussen. Det tager tid fra drops, så vælg kun dine favoritter.', skOn:'Hold watch streaks', skMin:'Højst minutter pr. besøg', skCh:'Kanaler', skDone:'hentet', skGot:'{0} streaks · +{1}', skLive:'live', streakNow:'Watch streak', streakSub:'Henter streak-bonus · højst {0} tilbage', wsTip:'Watch streak: {0} streams i træk (set {1})', wsAll:'Forslag:', skGotTip:'Streak-bonus hentet {0} gange, +{1} point i alt', qFin:'Færdige og uden kampagne ({0})', pruneIn:'fjernes om {0} d', lastCamp:'Sidste kampagne set {0}', pruneOn:'Fjern spil uden kampagne', pruneOnS:'Spil på listen, der ikke har haft en kørende eller kommende kampagne i {0} dage, fjernes automatisk.', pruneDays:'Efter', days:'dage', wsNone:'Ingen streaks set endnu. De dukker op, når Twitch viser dem i sidebjælken under fulgte kanaler.' });
+Object.assign(L.en, { calendar:'Calendar', calSub:'When your campaigns run, and when the miner expects to be done.', planTitle:'Plan', planHelp:'The order the miner farms in, played forward as if it watches non-stop. With the planner on, it moves a campaign earlier when that saves more drops.', planEmpty:'Nothing to farm right now.', planOk:'Done around {0}', planMiss:'{0} of {1} won’t make it', planNow:'Mining now', planStart:'Starts around {0}', planOn:'Planner on', planOff:'Planner off', planNeed:'{0} to go', calTitle:'Timeline', calMine:'My games', calAll:'All', calEmpty:'No campaigns to show.', calToday:'Now', calUpcoming:'Starts {0}', calEnded:'Ended', calDone:'All claimed', calNotPlanned:'Not in the plan', calLeft:'{0} drops left', plTitle:'Deadline planner', plHelp:'Works out whether your drops can be finished before the campaigns end. Drops that can’t be reached even watching non-stop from now are skipped.', plOn:'Plan around deadlines', plOnS:'Moves a campaign earlier in the queue (within its group) when that means more drops overall.', plWarn:'Warn when drops won’t make it', plWarnS:'Logs it and sends a notification (Discord/Telegram), at most every 12 hours per campaign.', plSee:'See the plan in Calendar', nDeadline:'Drops that won’t make it', nDeadlineS:'When the planner sees drops on your list won’t be done in time.', skTitle:'Watch streak', skHelp:'Twitch gives bonus channel points for watching a channel several streams in a row. The miner visits each channel on the list once per stream and leaves as soon as Twitch pays the streak bonus. It takes time from drops, so pick only your favourites.', skOn:'Keep watch streaks', skMin:'At most minutes per visit', skCh:'Channels', skDone:'got it', skGot:'{0} streaks · +{1}', skLive:'live', streakNow:'Watch streak', streakSub:'Getting the streak bonus · at most {0} left', wsTip:'Watch streak: {0} streams in a row (seen {1})', wsAll:'Suggestions:', skGotTip:'Streak bonus collected {0} times, +{1} points in total', qFin:'Done and without a campaign ({0})', pruneIn:'removed in {0} d', lastCamp:'Last campaign seen {0}', pruneOn:'Remove games without a campaign', pruneOnS:'Games on the list that haven’t had a running or upcoming campaign for {0} days are removed automatically.', pruneDays:'After', days:'days', wsNone:'No streaks seen yet. They show up when Twitch lists them in the sidebar under followed channels.' });
 const HELP = {
  da: [
   ['start','Kom i gang','<p>Log ind med Twitchs enhedslogin på Oversigt, og indsæt derefter din <b>auth-token</b>, så server-browseren kan se med. Tilføj de spil, du vil farme, under Indstillinger → Farming eller med Farm-knappen i Inventar.</p>'],
@@ -768,10 +824,10 @@ async function patch(obj) {
 
 // ---------------------------------------------------------------- state
 let st = null, online = false;
-const PAGES = ['main','inventory','settings','analytics','help'];
-const UI = { page: PAGES.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'main', inv:{ active:true, linked:false, notLinked:false, expired:false, finished:false, ignored:false, q:'' },
+const PAGES = ['main','inventory','calendar','settings','analytics','help'];
+const UI = { page: PAGES.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'main', inv:{ active:true, upcoming:false, linked:false, notLinked:false, expired:false, finished:false, ignored:false, q:'' }, invView:(() => { try { return localStorage.getItem('dm-invview') || 'cards'; } catch { return 'cards'; } })(), histGame:'', histFrom:'',
  open:new Set(), types:new Set(), stTab:'general', histPage:0, cpFilter:'all', potCh:null, potRange:7, tabTitle:true, dark:true, lastSettings:'' };
-try { UI.dark = localStorage.getItem('dm-dark') !== '0'; UI.tabTitle = localStorage.getItem('dm-tabtitle') !== '0'; } catch {}
+try { UI.qFinOpen = localStorage.getItem('dm-qfin') === '1'; UI.dark = localStorage.getItem('dm-dark') !== '0'; UI.tabTitle = localStorage.getItem('dm-tabtitle') !== '0'; } catch {}
 
 const campOf = (id) => st.campaigns.find((c) => c.id === id);
 const remaining = (c) => c.drops.filter((d) => !d.claimed && !d.blacklisted && d.req > 0);
@@ -779,7 +835,7 @@ const prio = () => st.settings.priority;
 const inPrio = (name) => prio().some((p) => lc(p) === lc(name));
 
 // ---------------------------------------------------------------- chrome
-const ICONS = { main:'i-main', inventory:'i-inv', settings:'i-set', analytics:'i-ana', help:'i-help' };
+const ICONS = { main:'i-main', inventory:'i-inv', calendar:'i-cal', settings:'i-set', analytics:'i-ana', help:'i-help' };
 const IC = (id) => `<svg class="i"><use href="#${id}"/></svg>`;
 function nav() {
  const nm = (st?.manualClaims || []).length;
@@ -880,10 +936,11 @@ function renderMain() {
    <aside class="side">${chanBlock(w)}${heroCtl(s, true)}</aside>`;
  } else {
   const idle = run && w && w.idle;
-  const icon = !run ? '⏸' : idle ? '💤' : '⛏';
-  const eyebrow = !run ? T('paused') : idle ? T('idleNow') : T('nothingNow');
+  const icon = !run ? '⏸' : idle && w.streak ? '🔥' : idle ? '💤' : '⛏';
+  const streak = idle && w.streak;
+  const eyebrow = !run ? T('paused') : streak ? T('streakNow') : idle ? T('idleNow') : T('nothingNow');
   const title = !run ? T('pausedHero') : idle ? w.channel.displayName : stText;
-  const sub = !run ? T('pausedHeroS') : idle ? T('gameIdle') : '';
+  const sub = !run ? T('pausedHeroS') : streak ? T('streakSub', dur(w.streak.until - Date.now())) : idle ? T('gameIdle') : '';
   hero.className = 'hero calm';
   hero.innerHTML = `<div class="art"><span class="big-ic">${icon}</span></div>
    <div style="align-self:center"><div class="eyebrow">${run ? '<span class="pulse"></span>' : ''}${esc(eyebrow)}</div><h2>${esc(title)}</h2>${sub ? `<div class="sub" style="margin:0">${esc(sub)}</div>` : ''}</div>
@@ -897,19 +954,27 @@ function renderMain() {
 
  // ---- queue
  const q = prio();
- $('wanted').innerHTML = q.length ? q.map((name, i) => {
+ const qItems = q.map((name, i) => {
   const camp = st.campaigns.find((c) => lc(c.game.name) === lc(name) && c.active && c.linked && remaining(c).length) || st.campaigns.find((c) => lc(c.game.name) === lc(name) && c.active);
   const now = dropWatch && camp && w.campaign?.id === camp.id;
   const rel = camp ? camp.drops.filter((d) => d.req) : [];
   const cl = rel.filter((d) => d.claimed).length;
+  const done = !now && (!camp || !remaining(camp).length);
+  const pd = st.settings.pruneDead, seenAt = (st.gameSeen || {})[lc(name)];
+  const pruneIn = pd?.on && seenAt ? Math.max(0, Math.ceil((seenAt + pd.days * 864e5 - Date.now()) / 864e5)) : null;
   const tag = now ? `<span class="pill vio">● ${T('miningNow')}</span>`
-   : !camp ? `<span class="pill">${T('noCampaignTag')}</span>`
+   : !camp ? `<span class="pill" ${seenAt ? `title="${esc(T('lastCamp', hm(seenAt)))}"` : ''}>${T('noCampaignTag')}${pruneIn !== null ? ` · ${T('pruneIn', pruneIn)}` : ''}</span>`
    : !camp.linked ? `<span class="pill bad">${T('notLinked')}</span>`
    : !remaining(camp).length ? `<span class="pill ok">✓ ${T('allDone')}</span>`
-   : `<span class="pill">${T('nLeft', remaining(camp).length)}</span>`;
-  return `<div class="q-item ${now ? 'now' : ''}" draggable="true" data-q="${i}"><span class="grip">⋮⋮</span><span class="q-rank">${i + 1}</span>${thumb(camp ? camp.game : { name }, 'xs')}
-   <div class="q-body"><b>${esc(camp ? camp.game.name : name)}</b><small>${esc(camp ? camp.name : T('noCampaign'))}</small>${rel.length ? `<div class="mini ${cl === rel.length ? 'done' : ''}"><div style="width:${cl / rel.length * 100}%"></div></div>` : ''}</div>${tag}</div>`;
- }).join('') : `<p class="dim">${T('noQueue')}</p>`;
+   : planPill(camp) || `<span class="pill">${T('nLeft', remaining(camp).length)}</span>`;
+  return { done, html: `<div class="q-item ${now ? 'now' : ''} ${done ? 'q-fin' : ''}" draggable="true" data-q="${i}"><span class="grip">⋮⋮</span><span class="q-rank">${i + 1}</span>${thumb(camp ? camp.game : { name }, 'xs')}
+   <div class="q-body"><b>${esc(camp ? camp.game.name : name)}</b><small>${esc(camp ? camp.name : T('noCampaign'))}</small>${rel.length ? `<div class="mini ${cl === rel.length ? 'done' : ''}"><div style="width:${cl / rel.length * 100}%"></div></div>` : ''}</div>${tag}</div>` };
+ });
+ // Games that are all claimed or have no campaign go in a folded group at the bottom (they keep their place in the order).
+ const fin = qItems.filter((x) => x.done);
+ $('wanted').innerHTML = q.length ? qItems.filter((x) => !x.done).map((x) => x.html).join('')
+  + (fin.length ? `<button class="q-fold ${UI.qFinOpen ? 'open' : ''}" data-qfold><span>${T('qFin', fin.length)}</span><span class="chev">▸</span></button>${UI.qFinOpen ? fin.map((x) => x.html).join('') : ''}` : '')
+  : `<p class="dim">${T('noQueue')}</p>`;
 
  // ---- channel points total (per-channel balances are shown in the Channels list)
  const ptsAll = Object.values(st.points || {}).reduce((x, v) => x + (v.bal || 0), 0);
@@ -921,9 +986,9 @@ function renderMain() {
  const cl = st.channelList;
  if (cl && dropWatch) {
   $('channels').innerHTML = `<p class="help" style="margin-top:-8px">${esc(cl.game)} · ${T('chCount', cl.channels.length, num(cl.channels.reduce((x, c) => x + (c.viewers || 0), 0)))}${cl.channels.length > 1 ? ` · ${T('chPick')}` : ''}</p>`
-   + cl.channels.map((c) => { const on = lc(c.login) === lc(w.channel.login); return `<div class="ch-item ${on ? 'on' : ''}" data-ch="${esc(c.login)}">${av(c.displayName)}<div class="ch-body"><div class="ch-name">${esc(c.displayName)}${on ? `<span class="watch-tag">● ${T('nowW')}</span>` : ''}</div><div class="ch-meta">${T('viewers', num(c.viewers))}${chPts(c.login)}</div></div>${on ? '<span class="badge">DROPS</span>' : `<button class="btn xs ch-go" title="${esc(T('chGoTip', c.displayName))}">▶ ${T('chGo')}</button>`}</div>`; }).join('');
+   + cl.channels.map((c) => { const on = lc(c.login) === lc(w.channel.login); return `<div class="ch-item ${on ? 'on' : ''}" data-ch="${esc(c.login)}">${av(c.displayName)}<div class="ch-body"><div class="ch-name">${esc(c.displayName)}${streakBadge(c.login)}${on ? `<span class="watch-tag">● ${T('nowW')}</span>` : ''}</div><div class="ch-meta">${T('viewers', num(c.viewers))}${chPts(c.login)}</div></div>${on ? '<span class="badge">DROPS</span>' : `<button class="btn xs ch-go" title="${esc(T('chGoTip', c.displayName))}">▶ ${T('chGo')}</button>`}</div>`; }).join('');
  } else if (w && run) {
-  $('channels').innerHTML = `<div class="ch-item on">${av(w.channel.displayName)}<div class="ch-body"><div class="ch-name">${esc(w.channel.displayName)} <span class="badge live">LIVE</span></div><div class="ch-meta">${esc(w.idle ? T('gameIdle') : w.game.name)}${chPts(w.channel.login)}</div></div><span class="vp">${num(w.channel.viewers)}</span></div>`;
+  $('channels').innerHTML = `<div class="ch-item on">${av(w.channel.displayName)}<div class="ch-body"><div class="ch-name">${esc(w.channel.displayName)}${streakBadge(w.channel.login)} <span class="badge live">LIVE</span></div><div class="ch-meta">${esc(w.idle ? T('gameIdle') : w.game.name)}${chPts(w.channel.login)}</div></div><span class="vp">${num(w.channel.viewers)}</span></div>`;
  } else $('channels').innerHTML = `<p class="dim">${T('noChannels')}</p>`;
  $('channels').insertAdjacentHTML('afterbegin', mineChips());
 
@@ -945,12 +1010,13 @@ function renderInventory() {
  $('invTabs').innerHTML = [['camps', T('invCamps'), 0], ['manual', '⚠ ' + T('manualTitle'), manual.length]].map(([k, t, n]) => `<button class="${UI.invTab === k ? 'on' : ''}" data-invtab="${k}">${esc(t)}${n ? `<span class="nbadge">${n}</span>` : ''}</button>`).join('');
  $('invCamps').classList.toggle('hidden', UI.invTab !== 'camps');
  $('manualPanel').classList.toggle('hidden', UI.invTab !== 'manual');
- $('manualList').innerHTML = manual.length ? manual.map((m) => `<div class="mc-row">${m.image ? `<img class="thumb sm" src="${safeUrl(m.image)}" alt="">` : thumb({ name: m.game }, 'sm')}<div class="grow"><b>${esc(m.name)}</b><div class="small dim">${esc(m.game)}</div></div>
+ $('manualList').innerHTML = manual.length ? manual.map((m) => `<div class="mc-row">${m.image ? `<img class="thumb sm" src="${safeUrl(m.image)}" alt="">` : thumb({ name: m.game }, 'sm')}<div class="grow"><b>${esc(m.name)}</b><div class="small dim">${esc(m.game)}${m.byChoice ? ' · ' + esc(T('byChoice')) : ''}</div></div>
   ${!m.linked && m.linkUrl ? `<a class="btn sm" href="${safeUrl(m.linkUrl)}" target="_blank" rel="noopener">${T('linkAcc')}</a>` : ''}<a class="btn sm pri" href="https://www.twitch.tv/drops/inventory" target="_blank" rel="noopener">${T('openInv')}</a></div>`).join('') : `<p class="dim">${T('noManual')}</p>`;
  const fl = UI.inv;
- $('invFlags').innerHTML = [['active','fActive'],['linked','fLinked'],['notLinked','fNotLinked'],['expired','fExpired'],['finished','fFinished'],['ignored','fIgnored']]
+ $('invFlags').innerHTML = [['active','fActive'],['upcoming','fUpcoming'],['linked','fLinked'],['notLinked','fNotLinked'],['expired','fExpired'],['finished','fFinished'],['ignored','fIgnored']]
   .map(([k, t]) => `<label><input type="checkbox" data-flag="${k}" ${fl[k] ? 'checked' : ''}>${T(t)}</label>`).join('')
-  + `<span class="fl-sep"></span>${TYPES.map(([k, t, ic]) => `<button class="btn xs ${UI.types.has(k) ? 'on' : ''}" data-itype="${k}" title="${esc(T('typeFilter'))}">${ic} ${esc(T(t))}</button>`).join('')}`;
+  + `<span class="fl-sep"></span>${TYPES.map(([k, t, ic]) => `<button class="btn xs ${UI.types.has(k) ? 'on' : ''}" data-itype="${k}" title="${esc(T('typeFilter'))}">${ic} ${esc(T(t))}</button>`).join('')}`
+  + `<span class="viewsw">${[['cards','viewCards'],['list','viewList']].map(([k, t]) => `<button class="btn xs ${UI.invView === k ? 'on' : ''}" data-invview="${k}">${T(t)}</button>`).join('')}</span>`;
  const now = Date.now(), q = lc(fl.q);
  const ign = new Set(st.settings.ignoreCampaigns.map((x) => x.id));
  const list = st.campaigns.filter((c) => {
@@ -959,8 +1025,8 @@ function renderInventory() {
   const expired = Date.parse(c.endAt) < now;
   if (q && !lc(c.game.name + ' ' + c.name).includes(q)) return false;
   if (ign.has(c.id) && !fl.ignored) return false;
-  if (fl.active && !c.active) return false;
-  if (fl.expired && !expired) return false;
+  const upcoming = !c.active && !expired;
+  if ((fl.active || fl.upcoming || fl.expired) && !((fl.active && c.active) || (fl.upcoming && upcoming) || (fl.expired && expired))) return false;
   if (fl.linked && !c.linked) return false;
   if (fl.notLinked && c.linked) return false;
   if (fl.finished && !done) return false;
@@ -969,6 +1035,19 @@ function renderInventory() {
  });
  const w = st.watching;
  $('invCount').textContent = T('invCount', list.length, st.campaigns.length);
+ $('inv').classList.toggle('list', UI.invView === 'list');
+ if (UI.invView === 'list') {
+  $('inv').innerHTML = list.length ? list.map((c) => {
+   const rel = c.drops.filter((d) => d.req), cl = rel.filter((d) => d.claimed).length, left = remaining(c).length;
+   const end = Date.parse(c.endAt), exp = end < now, up = !c.active && !exp;
+   const watching = w && !w.idle && w.campaign?.id === c.id, farm = inPrio(c.game.name);
+   return `<div class="ir ${watching ? 'now' : ''}">${thumb(c.game, 'xs')}<div class="nm"><b title="${esc(c.game.name)}">${esc(c.game.name)}</b><small title="${esc(c.name)}">${esc(c.name)}</small></div>
+    <div class="hide-s"><div class="small dim">${T('nClaimed', cl, rel.length)} · ${exp ? T('expiredS') : up ? T('upcomingS') : end ? '⏱ ' + dur(end - now) : ''}</div><div class="mini ${rel.length && cl === rel.length ? 'done' : ''}"><div style="width:${rel.length ? cl / rel.length * 100 : 0}%"></div></div></div>
+    ${c.linked ? `<span class="pill ok hide-s">${T('linked')}</span>` : `<span class="pill bad hide-s">${T('notLinked')}</span>`}
+    <button class="btn xs ${farm ? 'on' : ''} hide-s" data-farm="${esc(c.game.name)}">⛏ ${farm ? T('farming') : T('farm')}</button><button class="btn xs" data-detail="${esc(c.id)}">ⓘ</button></div>`;
+  }).join('') : `<div class="panel empty">${T('noCamps')}</div>`;
+  return;
+ }
  $('inv').innerHTML = list.length ? list.map((c) => {
   const rel = c.drops.filter((d) => d.req);
   const cl = rel.filter((d) => d.claimed).length;
@@ -988,6 +1067,16 @@ function renderInventory() {
   </div>`;
  }).join('') : `<div class="panel empty" style="grid-column:1/-1">${T('noCamps')}</div>`;
 }
+function claimModeHtml(c) {
+ const s = st.settings, m = s.claimModes || { games: {}, campaigns: {} };
+ const glob = s.autoClaim === false ? T('cmManual') : T('cmAuto');
+ const gm = m.games?.[lc(c.game.name)] || '', cm = m.campaigns?.[c.id] || '';
+ const opt = (v, cur, inh) => [['', T('cmInherit', inh)], ['auto', T('cmAuto')], ['manual', T('cmManual')]].map(([k, t]) => `<option value="${k}" ${cur === k ? 'selected' : ''}>${esc(t)}</option>`).join('');
+ const gEff = gm ? (gm === 'manual' ? T('cmManual') : T('cmAuto')) : glob;
+ return `<h3 style="margin-top:14px">${T('claimMode')}</h3>
+  <div class="cm-row"><span class="small">${esc(T('cmGame', c.game.name))}</span><select data-cm="game" data-key="${esc(c.game.name)}" data-cid="${esc(c.id)}">${opt('game', gm, glob)}</select></div>
+  <div class="cm-row"><span class="small">${T('cmCamp')}</span><select data-cm="campaign" data-key="${esc(c.id)}" data-cid="${esc(c.id)}">${opt('campaign', cm, gEff)}</select></div>`;
+}
 function showDetail(id) {
  const c = campOf(id); if (!c) return;
  const bg = document.createElement('div'); bg.className = 'modal-bg';
@@ -997,6 +1086,7 @@ function showDetail(id) {
   <ul class="cp-list"><li><span>${T('dates')}</span><b class="mono">${c.startAt ? dt(Date.parse(c.startAt)) : '?'} → ${c.endAt ? dt(Date.parse(c.endAt)) : '?'}</b></li>
    <li><span>${c.linked ? T('linked') : T('notLinked')}</span>${c.linked ? '<b>✔</b>' : `<a href="${safeUrl(c.linkUrl) || 'https://www.twitch.tv/drops/campaigns'}" target="_blank" rel="noopener">${T('linkAcc')} ↗</a>`}</li>
    <li><span>${c.allowChannels.length ? T('channelsOnly') : T('anyChannel')}</span><b class="small">${esc(c.allowChannels.slice(0, 12).join(', '))}${c.allowChannels.length > 12 ? ' …' : ''}</b></li></ul>
+  ${claimModeHtml(c)}
   <h3 style="margin-top:14px">${T('nDrops', c.drops.length)}</h3>
   ${c.drops.map((d) => `<div class="cc-drop">${d.image ? `<img src="${safeUrl(d.image)}" alt="">` : '<span></span>'}<div><b style="${d.blacklisted ? 'text-decoration:line-through' : ''}">${esc(d.name)}</b><div class="small dim">${typeIcon(d.type)} ${esc(typeName(d.type))} · ${d.req} ${T('minutes')}</div></div><span class="mono small">${d.claimed ? '✓ ' + T('claimed') : d.cur >= d.req ? T('ready') : `${d.cur}/${d.req}`}</span><div class="mini ${d.claimed ? 'done' : ''}" style="grid-column:1/-1"><div style="width:${d.claimed ? 100 : d.req ? d.cur / d.req * 100 : 0}%"></div></div></div>`).join('')}
   <div class="row" style="margin-top:14px"><a class="btn" href="${safeUrl(c.detailsUrl) || 'https://www.twitch.tv/drops/campaigns'}" target="_blank" rel="noopener">${T('openTwitch')} ↗</a></div></div>`;
@@ -1018,17 +1108,27 @@ function renderAnalytics() {
  const max = Math.max(1, ...games.map((x) => x[1]));
  $('byGame').innerHTML = games.length ? games.slice(0, 12).map(([g, n]) => `<div class="hb"><span class="g">${esc(g)}</span><div class="t"><div style="width:${n / max * 100}%"></div></div><span class="n">${n}</span></div>`).join('') : `<p class="dim small">${T('noHistory')}</p>`;
 
- const per = 8, pages = Math.max(1, Math.ceil(hist.length / per));
+ const fromT = UI.histFrom ? Date.parse(UI.histFrom + 'T00:00:00Z') : 0;
+ const allG = [...new Set(hist.map((h) => h.game))].sort((a, b) => a.localeCompare(b));
+ if (UI.histGame && !allG.includes(UI.histGame)) UI.histGame = '';
+ const shown = histFiltered();
+ if (!$('histF').contains(document.activeElement)) $('histF').innerHTML = `<select id="histGame" aria-label="${esc(T('hAllGames'))}"><option value="">${T('hAllGames')}</option>${allG.map((g) => `<option ${g === UI.histGame ? 'selected' : ''}>${esc(g)}</option>`).join('')}</select>
+  <input type="date" id="histFrom" value="${esc(UI.histFrom)}" title="${esc(T('hFrom'))}" aria-label="${esc(T('hFrom'))}"><span class="grow small dim">${UI.histGame || UI.histFrom ? esc(T('hShown', shown.length)) : ''}</span>
+  <button class="btn xs" data-hexport ${shown.length ? '' : 'disabled'}>⬇ ${T('hExport')}</button><button class="btn xs dan" data-hclear ${hist.length ? '' : 'disabled'}>${T('hClear')}</button>`;
+ const months = {};
+ shown.forEach((h) => { const k = new Date(h.at).toLocaleDateString(loc(), { month:'short', year:'numeric' }); months[k] = (months[k] || 0) + 1; });
+ $('histMonths').innerHTML = shown.length ? `<span style="background:none;padding-left:0">${T('hMonths')}</span>` + Object.entries(months).map(([k, n]) => `<span>${esc(k)}<b>${n}</b></span>`).join('') : '';
+ const per = 8, pages = Math.max(1, Math.ceil(shown.length / per));
  UI.histPage = Math.min(UI.histPage, pages - 1);
  const todayKey = new Date().toDateString();
  $('histCount').textContent = T('histCount', st.totalClaimed, st.today?.claimed || 0);
  let lastDay = '';
- $('history').innerHTML = hist.length ? hist.slice(UI.histPage * per, UI.histPage * per + per).map((h) => {
+ $('history').innerHTML = shown.length ? shown.slice(UI.histPage * per, UI.histPage * per + per).map((h) => {
   const d = new Date(h.at), key = d.toDateString();
   const head = key !== lastDay ? `<div class="hist-day">${key === todayKey ? T('today') + ' — ' : ''}${d.toLocaleDateString(loc(), { day:'numeric', month:'numeric', year:'numeric' })}</div>` : '';
   lastDay = key;
   return head + `<div class="hist">${h.image ? `<img class="thumb xs" style="object-fit:cover" src="${safeUrl(h.image)}" alt="">` : thumb({ name: h.game }, 'xs')}<span class="tm">${d.toLocaleTimeString(loc(), { hour:'2-digit', minute:'2-digit' })}</span><span class="dn"><span class="gm">${esc(h.game)}</span> ${esc(h.name)}</span><span class="pill ok">✓</span></div>`;
- }).join('') : `<p class="dim">${T('noHistory')}</p>`;
+ }).join('') : `<p class="dim">${T(hist.length ? 'hNone' : 'noHistory')}</p>`;
  $('pager').innerHTML = pages > 1 ? `<button class="btn xs" data-pg="-1" ${UI.histPage ? '' : 'disabled'}>${T('prev')}</button><span>${T('pageOf', UI.histPage + 1, pages)}</span><button class="btn xs" data-pg="1" ${UI.histPage < pages - 1 ? '' : 'disabled'}>${T('next')}</button>` : '';
 
  const favs = new Set(st.settings.idleChannels.map(lc));
@@ -1047,6 +1147,18 @@ function renderAnalytics() {
  const bets = st.bets || [];
  $('betTable').innerHTML = bets.length ? `<tr><th>${T('channel')}</th><th>${T('outcome')}</th><th class="n">${T('amount')}</th><th></th></tr>` + bets.slice(0, 15).map((b) => `<tr><td><b>${esc(b.channel)}</b><div class="small dim">${esc(b.title)}</div></td><td>${esc(b.outcome)}</td><td class="n">${num(b.amount)}</td><td><span class="pill ${b.result === 'WIN' ? 'ok' : b.result === 'LOSE' ? 'bad' : ''}">${esc(L[lang].betRes[b.result] || b.result)}${b.result === 'WIN' && b.payout ? ' +' + num(b.payout - b.amount) : ''}</span></td></tr>`).join('') : `<tr><td class="dim">${T('betNone')}</td></tr>`;
  drawPot();
+}
+function histFiltered() {
+ const fromT = UI.histFrom ? Date.parse(UI.histFrom + 'T00:00:00Z') : 0;
+ return (st.claimed || []).filter((h) => (!UI.histGame || h.game === UI.histGame) && (!fromT || Date.parse(h.at) >= fromT));
+}
+function exportHistory() {
+ const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+ const csv = '\ufeff' + ['claimed_at,game,drop', ...histFiltered().map((h) => [h.at, h.game, h.name].map(q).join(','))].join('\r\n') + '\r\n';
+ const a = document.createElement('a');
+ a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+ a.download = `drophound-history-${new Date().toISOString().slice(0, 10)}.csv`;
+ document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 function drawPot() {
  const svg = $('potSvg'), box = $('potFig');
@@ -1101,9 +1213,72 @@ const nestList = (key, ph) => { const items = getK(key) || []; return `<div clas
 const TYPES = [['item','tItem','🎁'],['badge','tBadge','🏅'],['emote','tEmote','😀'],['other','tOther','✦']];
 const typeIcon = (t) => (TYPES.find((x) => x[0] === t) || TYPES[3])[2];
 const typeName = (t) => T((TYPES.find((x) => x[0] === t) || TYPES[3])[1]);
+// ---------------------------------------------------------------- planner / streaks / calendar
+// Watch streak as Twitch's sidebar last showed it (kept 14 days).
+const wsOf = (login) => { const x = st?.watchStreaks?.[lc(login)]; return x && x.n > 0 && Date.now() - x.at < 14 * 864e5 ? x : null; };
+const streakBadge = (login) => { const x = wsOf(login); return x ? ` <span class="pill fire" title="${esc(T('wsTip', x.n, hm(x.at)))}">🔥 ${x.n}</span>` : ''; };
+const planOf = (id) => (st.plan || []).find((x) => x.id === id);
+const hm = (ms) => { const d = new Date(ms), today = new Date().toDateString() === d.toDateString();
+ return d.toLocaleString(loc(), today ? { hour:'2-digit', minute:'2-digit' } : { weekday:'short', hour:'2-digit', minute:'2-digit' }); };
+function planPill(c) {
+ const x = planOf(c.id); if (!x || !x.total) return '';
+ if (x.ok < x.total) return `<span class="pill warn" title="${esc(T('planMiss', x.total - x.ok, x.total))}">⏰ ${esc(T('planMiss', x.total - x.ok, x.total))}</span>`;
+ return `<span class="pill" title="${esc(T('planOk', hm(x.finish)))}">⏱ ${esc(hm(x.finish))}</span>`;
+}
+function streakPanel() {
+ const s = st.settings.streak || { channels: [] }, live = new Set(st.streakLive || []), sk = st.streaks || {};
+ const rows = s.channels.map((c, i) => {
+  const x = sk[c] || {}, isLive = live.has(c);
+  const doneNow = isLive && x.broadcastId && x.at && Date.now() - x.at < 18 * 3600e3;
+  const stat = x.count ? `<span class="sk-st" title="${esc(T('skGotTip', x.count, num(x.points || 0)))}">${x.count}× · +${num(x.points || 0)}</span>` : '<span></span>';
+  return `<div class="sk-row"><span class="sk-n">${isLive ? `<i class="sk-live" title="${T('skLive')}"></i>` : '<i class="sk-off"></i>'}<b>${esc(c)}</b>${streakBadge(c)}${doneNow ? `<span class="pill ok sk-done">✓ ${T('skDone')}</span>` : ''}</span>${stat}<button class="mv" data-ndel="streak.channels" data-i="${i}" aria-label="Remove">✕</button></div>`;
+ }).join('');
+ const sugg = Object.entries(st.watchStreaks || {}).filter(([l]) => wsOf(l) && !s.channels.includes(l)).sort((a, b) => b[1].n - a[1].n);
+ return `${rows ? `<div class="sk-list">${rows}</div>` : ''}
+  <form class="row" data-nadd="streak.channels" style="margin-top:10px"><input type="text" placeholder="${esc(T('addCh'))}" style="flex:1;min-width:150px"><button class="btn sm">${T('add')}</button></form>
+  ${sugg.length ? `<div class="sk-sugg"><span>${T('wsAll')}</span>${sugg.map(([l, x]) => `<button class="sk-chip" data-skadd="${esc(l)}" title="${esc(T('add'))}">${esc(l)} <span class="fire-t">🔥 ${x.n}</span> <b>+</b></button>`).join('')}</div>` : (s.channels.length ? '' : `<p class="help" style="margin-top:10px">${T('wsNone')}</p>`)}`;
+}
+function renderCalendar() {
+ const s = st.settings, now = Date.now(), plan = st.plan || [];
+ $('calSub').textContent = T('calSub');
+ $('planHead').innerHTML = `<span class="pill ${s.planner?.on !== false ? 'vio' : ''}">${T(s.planner?.on !== false ? 'planOn' : 'planOff')}</span>`;
+ const w = st.watching;
+ $('planList').innerHTML = plan.length ? `<div class="plan">${plan.map((x, i) => {
+  const c = campOf(x.id) || { game: { name: x.game } };
+  const isNow = w && !w.idle && w.campaign?.id === x.id;
+  const miss = x.total - x.ok;
+  const when = isNow ? `<span class="pill vio">● ${T('planNow')}</span>` : `<span class="dim small">${esc(T('planStart', hm(x.start)))}</span>`;
+  const res = miss ? `<span class="pill warn">⏰ ${esc(T('planMiss', miss, x.total))}</span>` : `<span class="pill ok">${esc(T('planOk', hm(x.finish)))}</span>`;
+  return `<div class="plan-row ${isNow ? 'now' : ''}"><span class="q-rank">${i + 1}</span>${thumb(c.game, 'xs')}<div class="q-body"><b>${esc(x.game)}</b><small>${esc(x.name)} · ${esc(T('planNeed', dur(x.need * 6e4)))}</small></div><div class="plan-r">${when}${res}</div></div>`;
+ }).join('')}</div>` : `<p class="dim">${T('planEmpty')}</p>`;
+
+ // ---- timeline: 1 day back, 13 ahead
+ UI.calAll ??= false;
+ $('calFilter').innerHTML = `<span class="seg"><button class="${UI.calAll ? '' : 'on'}" data-calall="0">${T('calMine')}</button><button class="${UI.calAll ? 'on' : ''}" data-calall="1">${T('calAll')}</button></span>`;
+ const day = 864e5, t0 = new Date(new Date(now - day).toDateString()).getTime(), t1 = t0 + 14 * day;
+ const pos = (ms) => Math.max(0, Math.min(100, (ms - t0) / (t1 - t0) * 100));
+ const mine = (c) => inPrio(c.game.name) || c.linked;
+ const list = st.campaigns.filter((c) => (UI.calAll || (mine(c) && Date.parse(c.endAt) > now)) && Date.parse(c.endAt) > t0 && Date.parse(c.startAt || 0) < t1 && !c.excluded)
+  .sort((a, b) => (planOf(a.id) ? 0 : 1) - (planOf(b.id) ? 0 : 1) || Date.parse(a.startAt) - Date.parse(b.startAt) || Date.parse(a.endAt) - Date.parse(b.endAt))
+  .slice(0, 80);
+ const days = Array.from({ length: 14 }, (_, i) => t0 + i * day);
+ const head = `<div class="cal-row cal-h"><div class="cal-l"></div><div class="cal-t">${days.map((d) => `<span style="left:${pos(d)}%">${esc(new Date(d).toLocaleDateString(loc(), { weekday:'narrow' }) + ' ' + new Date(d).getDate())}</span>`).join('')}</div></div>`;
+ const rows = list.map((c) => {
+  const a = Date.parse(c.startAt) || t0, b = Date.parse(c.endAt), x = planOf(c.id);
+  const rel = c.drops.filter((d) => d.req), cl = rel.filter((d) => d.claimed).length, left = remaining(c).length;
+  const state = b < now ? 'ended' : a > now ? 'up' : !left ? 'done' : x ? (x.ok < x.total ? 'miss' : 'ok') : 'idle';
+  const label = state === 'ended' ? T('calEnded') : state === 'up' ? T('calUpcoming', hm(a)) : state === 'done' ? T('calDone')
+   : x ? (x.ok < x.total ? T('planMiss', x.total - x.ok, x.total) : T('planOk', hm(x.finish))) : `${T('calNotPlanned')} · ${T('calLeft', left)}`;
+  const seg = x && x.finish ? `<i class="cal-plan" style="left:${pos(x.start)}%;width:${Math.max(.6, pos(x.finish) - pos(x.start))}%"></i>` : '';
+  return `<div class="cal-row ${state}"><div class="cal-l">${thumb(c.game, 'xs')}<div class="q-body"><b>${esc(c.game.name)}</b><small>${esc(c.name)}${rel.length ? ` · ${cl}/${rel.length}` : ''}</small></div></div>
+   <div class="cal-t" title="${esc(`${dt(a)} → ${dt(b)} · ${label}`)}"><i class="cal-bar" style="left:${pos(a)}%;width:${Math.max(.6, pos(b) - pos(a))}%"></i>${seg}<span class="cal-lab" style="left:${Math.min(pos(Math.max(a, now)), 70)}%">${esc(label)}</span></div></div>`;
+ }).join('');
+ $('cal').innerHTML = list.length ? `<div class="cal-in" style="--now:${pos(now)}">${head}${rows}<i class="cal-now" title="${T('calToday')}"></i></div>` : `<p class="dim">${T('calEmpty')}</p>`;
+}
+
 function renderSettings(force) {
  const s = st.settings;
- const sig = JSON.stringify([s, st.auth.status, st.auth.login, st.web, st.idleLive, st.browser.hasScreenshot, UI.stTab, lang, UI.dark, UI.tabTitle, st.bot, UI.stTab === 'system' ? [st.health.ok, st.health.checks, Math.floor(st.health.uptimeSec / 60)] : 0, UI.stTab === 'points' ? st.points : 0, UI.stTab === 'mining' ? st.today.daily : 0]);
+ const sig = JSON.stringify([s, st.auth.status, st.auth.login, st.web, st.idleLive, st.browser.hasScreenshot, UI.stTab, lang, UI.dark, UI.tabTitle, st.bot, UI.stTab === 'system' ? [st.health.ok, st.health.checks, Math.floor(st.health.uptimeSec / 60)] : 0, UI.stTab === 'points' ? [st.points, st.streaks, st.streakLive, st.watchStreaks] : 0, UI.stTab === 'mining' ? st.today.daily : 0]);
  const body = $('stBody');
  if (!force && sig === UI.lastSettings) { refreshShot(); return; }
  if (!force && body.contains(document.activeElement) && document.activeElement.tagName === 'INPUT' && document.activeElement.type !== 'checkbox') return;
@@ -1116,23 +1291,25 @@ function renderSettings(force) {
  if (UI.stTab === 'mining') {
   const sugg = [...new Set(st.campaigns.filter((c) => c.active && c.linked && c.remaining && !inPrio(c.game.name)).map((c) => c.game.name))];
   h = `<div class="st-grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr))"><section class="panel"><h2>${T('prioTitle')}</h2><p class="help">${T('prioHelp')}</p>
-   <div class="plist">${s.priority.map((g, i) => `<div class="pitem"><span class="rk">${i + 1}</span>${thumb((st.campaigns.find((c) => lc(c.game.name) === lc(g)) || {}).game || { name: g }, 'xs')}<span class="nm">${esc(g)}</span><button class="mv" data-mv="priority" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="Up">▲</button><button class="mv" data-mv="priority" data-i="${i}" data-d="1" ${i < s.priority.length - 1 ? '' : 'disabled'} aria-label="Down">▼</button><button class="mv" data-del="priority" data-i="${i}" aria-label="Remove">✕</button></div>`).join('')}</div>
+   <div class="plist">${s.priority.map((g, i) => `<div class="pitem"><span class="rk">${i + 1}</span>${thumb((st.campaigns.find((c) => lc(c.game.name) === lc(g)) || {}).game || { name: g }, 'xs')}<span class="nm">${esc(g)}</span>${linkPill(g)}<button class="mv" data-mv="priority" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="Up">▲</button><button class="mv" data-mv="priority" data-i="${i}" data-d="1" ${i < s.priority.length - 1 ? '' : 'disabled'} aria-label="Down">▼</button><button class="mv" data-del="priority" data-i="${i}" aria-label="Remove">✕</button></div>`).join('')}</div>
    
    <form class="row" data-addto="priority" style="margin-top:10px"><input type="text" data-gac="priority" autocomplete="off" placeholder="${esc(T('addGame'))}" style="flex:1;min-width:150px"><button class="btn sm">${T('add')}</button></form>
-   <div style="margin-top:12px">${sw('priorityOnly', s.priorityOnly, T('prioOnly'), T('prioOnlyS'))}${sw('fallbackAny', s.fallbackAny, T('fallback'), T('fallbackS'))}${sw('tryNew', s.tryNew !== false, T('tryNew'), T('tryNewS'))}</div></section>
+   <div style="margin-top:12px">${sw('priorityOnly', s.priorityOnly, T('prioOnly'), T('prioOnlyS'))}${sw('fallbackAny', s.fallbackAny, T('fallback'), T('fallbackS'))}${sw('tryNew', s.tryNew !== false, T('tryNew'), T('tryNewS'))}${sw('afterListCampaigns', s.afterListCampaigns, T('afterList'), T('afterListS'))}${sw('pruneDead.on', s.pruneDead?.on, T('pruneOn'), T('pruneOnS', s.pruneDead?.days || 30))}${s.pruneDead?.on ? fld(T('pruneDays'), inp('pruneDead.days', 'number', 'min="7" max="180" style="width:80px"') + ` <span class="dim">${T('days')}</span>`) : ''}</div></section>
    ${campGamesHtml()}<section class="panel"><h2>${T('exclTitle')}</h2><p class="help">${T('exclHelp')}</p>${tagList('excludeGames', s.excludeGames, T('addGame'))}
    <h2 style="margin-top:22px">${T('blTitle')}</h2><p class="help">${T('blHelp')}</p>${tagList('dropBlacklist', s.dropBlacklist, T('addWord'))}</section>
    <section class="panel"><h2>${T('advTitle')}</h2>
     <h3>${T('dropTypes')}</h3>${TYPES.map(([k, t, ic]) => sw('dropTypes.' + k, s.dropTypes[k], ic + ' ' + T(t))).join('')}
-    <div style="margin-top:12px">${fld(T('sortMode'), `<select data-set="sortMode">${[['list','sortList'],['deadline','sortDeadline'],['reward','sortReward']].map(([k, t]) => `<option value="${k}" ${s.sortMode === k ? 'selected' : ''}>${T(t)}</option>`).join('')}</select>`)}</div>
+    <div style="margin-top:12px">${fld(T('sortMode'), `<select data-set="sortMode">${[['list','sortList'],['closest','sortClosest'],['deadline','sortDeadline'],['reward','sortReward']].map(([k, t]) => `<option value="${k}" ${s.sortMode === k ? 'selected' : ''}>${T(t)}</option>`).join('')}</select>`)}</div>
     ${s.sortMode === 'reward' ? `<p class="help">${T('rewardOrder')}</p><div class="plist">${s.rewardOrder.map((k, i) => `<div class="pitem"><span class="rk">${i + 1}</span><span class="nm">${typeIcon(k)} ${esc(typeName(k))}</span><button class="mv" data-mv="rewardOrder" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="Up">▲</button><button class="mv" data-mv="rewardOrder" data-i="${i}" data-d="1" ${i < 3 ? '' : 'disabled'} aria-label="Down">▼</button></div>`).join('')}</div>` : ''}
-    <div style="margin-top:12px">${sw('preferSmall', s.preferSmall, T('preferSmall'), T('preferSmallS'))}${sw('preferFollowed', s.preferFollowed, T('preferFollowed'), T('preferFollowedS'))}${sw('autoAddLinked', s.autoAddLinked, T('autoAdd'), T('autoAddS'))}</div>
+    <div style="margin-top:12px">${sw('preferSmall', s.preferSmall, T('preferSmall'), T('preferSmallS'))}${sw('preferFollowed', s.preferFollowed, T('preferFollowed'), T('preferFollowedS'))}${sw('farmUnlinked', s.farmUnlinked, T('farmUnlinked'), T('farmUnlinkedS'))}${sw('autoClaim', s.autoClaim !== false, T('autoClaim'), T('autoClaimS'))}${sw('autoAddLinked', s.autoAddLinked, T('autoAdd'), T('autoAddS'))}</div>
     ${fld(T('refreshMin'), inp('refreshMinutes', 'number', 'min="2" max="60" style="width:80px"') + ` <span class="dim">${T('minutes')}</span>`)}</section>
    <section class="panel"><h2>${T('schedTitle')}</h2><p class="help">${T('schedHelp')}</p>${sw('schedule.on', s.schedule.on, T('schedOn'))}
     ${fld(T('schedFrom'), inp('schedule.start', 'time'))}${fld(T('schedTo'), inp('schedule.stop', 'time'))}
     <h2 style="margin-top:22px">${T('dailyTitle')}</h2><p class="help">${T('dailyHelp')}</p>
     ${s.dailyWatch.games.length ? `<div class="small dim" style="margin-bottom:8px">${s.dailyWatch.games.map((g) => `${esc(g)}: ${T('dailyToday', Math.round((st.today.daily || {})[g] || 0), s.dailyWatch.minutes)}`).join(' · ')}</div>` : ''}
     ${nestList('dailyWatch.games', T('addCat'))}${fld(T('dailyMin'), inp('dailyWatch.minutes', 'number', 'min="1" max="240" style="width:80px"'))}</section>
+   <section class="panel"><h2>${T('plTitle')}</h2><p class="help">${T('plHelp')}</p>${sw('planner.on', s.planner?.on !== false, T('plOn'), T('plOnS'))}${sw('planner.warn', s.planner?.warn !== false, T('plWarn'), T('plWarnS'))}
+    <p style="margin-top:10px"><a href="#calendar" data-go="calendar">${T('plSee')} →</a></p></section>
    
 </div>`;
  }
@@ -1143,9 +1320,12 @@ function renderSettings(force) {
    <h2 style="margin-top:22px">${T('goalsTitle')}</h2><p class="help">${T('goalsHelp')}</p>${goals}
    <form class="row" data-goal style="margin-top:8px"><input type="text" name="ch" placeholder="${T('goalCh')}" style="flex:1;min-width:120px"><input type="number" name="goal" min="1" placeholder="${T('goalPts')}" style="width:110px"><button class="btn sm">${T('add')}</button></form></section>
    <section class="panel"><h2>${T('idleTitle')}</h2><p class="help">${T('idleHelp')}</p>
-   <div class="plist">${s.idleChannels.map((c, i) => `<div class="pitem"><span class="rk">${i + 1}</span><span class="nm">${esc(c)}</span>${live.has(c) ? `<span class="pill bad">${T('live')}</span>` : ''}<button class="mv" data-mv="idleChannels" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="Up">▲</button><button class="mv" data-del="idleChannels" data-i="${i}" aria-label="Remove">✕</button></div>`).join('')}</div>
+   <div class="plist">${s.idleChannels.map((c, i) => `<div class="pitem"><span class="rk">${i + 1}</span><span class="nm">${esc(c)}${streakBadge(c)}</span>${live.has(c) ? `<span class="pill bad">${T('live')}</span>` : ''}<button class="mv" data-mv="idleChannels" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="Up">▲</button><button class="mv" data-del="idleChannels" data-i="${i}" aria-label="Remove">✕</button></div>`).join('')}</div>
    <form class="row" data-addto="idleChannels"><input type="text" placeholder="${T('addCh')}" style="flex:1;min-width:150px"><button class="btn sm">${T('add')}</button></form>
    <div style="margin-top:12px">${sw('idleFollowed', s.idleFollowed, T('idleFollowed'), T('idleFollowedS'))}</div></section>
+   <section class="panel"><h2>${T('skTitle')}</h2><p class="help">${T('skHelp')}</p>${sw('streak.on', s.streak?.on, T('skOn'))}
+    ${fld(T('skMin'), inp('streak.minutes', 'number', 'min="5" max="30" style="width:80px"'))}
+    <h3 style="margin-top:14px">${T('skCh')}</h3>${streakPanel()}</section>
    <section class="panel full"><h2>${T('betTitle')}</h2><p class="help">${T('betHelp')}</p>${sw('bets.on', s.bets.on, T('betOn'))}
     <div class="st-grid" style="margin-top:8px"><div>
      ${fld(T('strategy'), `<select data-set="bets.strategy">${['SMART','MOST_VOTED','HIGH_ODDS','PERCENTAGE','VALUE'].map((k) => `<option value="${k}" ${s.bets.strategy === k ? 'selected' : ''}>${T('s' + k)}</option>`).join('')}</select>`)}
@@ -1155,7 +1335,11 @@ function renderSettings(force) {
  }
  if (UI.stTab === 'discord') h = `<div class="st-grid"><section class="panel"><h2>${T('hookTitle')}</h2><p class="help">${T('hookHelp')}</p>
    <form class="row" data-hook><input type="url" value="${esc(s.webhookUrl)}" placeholder="https://discord.com/api/webhooks/…" autocomplete="off" spellcheck="false" style="flex:1;min-width:200px"><button class="btn pri">${T('save')}</button><button class="btn" type="button" data-test>${T('test')}</button></form></section>
-   <section class="panel"><h2>${T('sDiscord')}</h2>${sw('notify.claimed', s.notify.claimed, T('nClaimedN'))}${sw('notify.idle', s.notify.idle, T('nIdleN'))}${sw('notify.problems', s.notify.problems, T('nProbN'), T('nProbS'))}${sw('notify.gameDone', s.notify.gameDone, T('nGameDone'))}${sw('notify.mentions', s.notify.mentions, T('nMentions'), T('nMentionsS'))}${sw('notify.bets', s.notify.bets, T('nBets'))}${sw('notify.goals', s.notify.goals, T('nGoals'))}${sw('statusCard', s.statusCard, T('card'), T('cardS'))}</section>
+   <section class="panel"><h2>${T('sDiscord')}</h2>${sw('notify.claimed', s.notify.claimed, T('nClaimedN'))}${sw('notify.idle', s.notify.idle, T('nIdleN'))}${sw('notify.problems', s.notify.problems, T('nProbN'), T('nProbS'))}${sw('notify.gameDone', s.notify.gameDone, T('nGameDone'))}${sw('notify.newCampaign', s.notify.newCampaign !== false, T('nNewCamp'), T('nNewCampS'))}${sw('notify.deadline', s.notify.deadline !== false, T('nDeadline'), T('nDeadlineS'))}${sw('notify.mentions', s.notify.mentions, T('nMentions'), T('nMentionsS'))}${sw('notify.bets', s.notify.bets, T('nBets'))}${sw('notify.goals', s.notify.goals, T('nGoals'))}${sw('statusCard', s.statusCard, T('card'), T('cardS'))}</section>
+   <section class="panel"><h2>${T('tgTitle')}</h2><p class="help">${T('tgHelp')}</p>
+    <form data-tg><div class="field"><span>${T('tgToken')}</span><input type="password" name="token" autocomplete="off" spellcheck="false" placeholder="${s.telegram?.hasToken ? T('tgSaved') : '123456789:ABC…'}"></div>
+     <div class="field"><span>${T('tgChat')}</span><input type="text" name="chat" inputmode="numeric" value="${esc(s.telegram?.chatId || '')}" placeholder="123456789"></div>
+     <div class="row"><button class="btn pri">${T('save')}</button><button class="btn" type="button" data-tgtest>${T('test')}</button>${s.telegram?.hasToken ? `<button class="btn dan" type="button" data-tgclear>${T('tgRemove')}</button>` : ''}</div></form></section>
    <section class="panel full"><h2>${T('botTitle')}</h2><p class="help">${T('botHelp')}</p>
     <div class="field"><span>${T('botState')}</span><span>${st.bot.state === 'ready' ? `<span class="pill ok">✔ ${esc(T('botReady', st.bot.user || ''))}</span>` : st.bot.state === 'error' ? `<span class="pill bad">${esc(T('botError', st.bot.error || ''))}</span>` : st.bot.state === 'connecting' ? `<span class="pill warn">${T('botConnecting')}</span>` : `<span class="pill">${T('botOff')}</span>`}</span></div>
     <form data-bot><div class="field"><span>${T('botToken')}</span><input type="password" name="token" autocomplete="off" spellcheck="false" placeholder="${s.discordBot.hasToken ? T('botTokenSaved') : ''}"></div>
@@ -1235,6 +1419,7 @@ function render() {
  if (!st) return;
  if (UI.page === 'main') renderMain();
  if (UI.page === 'inventory') renderInventory();
+ if (UI.page === 'calendar') renderCalendar();
  if (UI.page === 'analytics') renderAnalytics();
  if (UI.page === 'settings') renderSettings();
  if (UI.page === 'help') renderHelp();
@@ -1254,6 +1439,9 @@ document.addEventListener('click', async (e) => {
  const g = t.closest('[data-go]'); if (g) return go(g.dataset.go);
  const hl = t.closest('[data-help]'); if (hl) { e.preventDefault(); if (UI.page !== 'help') go('help'); $('help-' + hl.dataset.help)?.scrollIntoView({ behavior:'smooth' }); return; }
  if (!st) return;
+ const ska = t.closest('[data-skadd]'); if (ska) { const ch = st.settings.streak?.channels || []; if (!ch.includes(ska.dataset.skadd)) patch({ streak: { channels: [...ch, ska.dataset.skadd] } }); return; }
+ const qf = t.closest('[data-qfold]'); if (qf) { UI.qFinOpen = !UI.qFinOpen; try { localStorage.setItem('dm-qfin', UI.qFinOpen ? '1' : '0'); } catch {} return renderMain(); }
+ const ca = t.closest('[data-calall]'); if (ca) { UI.calAll = ca.dataset.calall === '1'; return renderCalendar(); }
  const qc = t.closest('[data-qc]');
  if (qc) {
   const k = qc.dataset.qc, s = st.settings;
@@ -1274,7 +1462,7 @@ document.addEventListener('click', async (e) => {
   return patch({ ignoreCampaigns: cur.some((x) => x.id === id) ? cur.filter((x) => x.id !== id) : [...cur, { id, name: c?.name || '', game: c?.game.name || '' }] });
  }
  if (t.dataset.exp !== undefined) { const id = t.dataset.exp; UI.open.has(id) ? UI.open.delete(id) : UI.open.add(id); return renderInventory(); }
- if (t.id === 'invClear') { UI.inv = { active:false, linked:false, notLinked:false, expired:false, finished:false, ignored:false, q:'' }; $('invSearch').value = ''; return renderInventory(); }
+ if (t.id === 'invClear') { UI.inv = { active:false, upcoming:false, linked:false, notLinked:false, expired:false, finished:false, ignored:false, q:'' }; $('invSearch').value = ''; return renderInventory(); }
  if (t.dataset.pg) { UI.histPage += +t.dataset.pg; return renderAnalytics(); }
  if (t.dataset.cpf) { UI.cpFilter = t.dataset.cpf; return renderAnalytics(); }
  if (t.dataset.rng) { UI.potRange = +t.dataset.rng; return renderAnalytics(); }
@@ -1284,6 +1472,17 @@ document.addEventListener('click', async (e) => {
  if (t.dataset.gdel !== undefined) { const a = st.settings.pointsGoals.filter((_, i) => i !== +t.dataset.gdel).map(({ channel, goal }) => ({ channel, goal })); return patch({ pointsGoals: a }); }
  if (t.dataset.itype) { const k = t.dataset.itype; UI.types.has(k) ? UI.types.delete(k) : UI.types.add(k); return renderInventory(); }
  if (t.closest('[data-detail]')) return showDetail(t.closest('[data-detail]').dataset.detail);
+ if (t.hasAttribute('data-tgclear')) { if (confirm(T('tgRemove') + '?')) return patch({ telegram: { token: null, chatId: '' } }); return; }
+ if (t.hasAttribute('data-tgtest')) {
+  if (!st.settings.telegram?.hasToken || !st.settings.telegram?.chatId) { toast(T('tgFirst')); return; }
+  try { await api('/api/test-telegram', {}); toast(T('tgTestOk')); } catch (x) { toast(x.message); } return;
+ }
+ if (t.dataset.invview) { UI.invView = t.dataset.invview; try { localStorage.setItem('dm-invview', UI.invView); } catch {} return renderInventory(); }
+ if (t.hasAttribute('data-hclear')) {
+  if (!confirm(T('hClearQ', (st.claimed || []).length))) return;
+  try { await api('/api/history-clear', {}); toast(T('hCleared')); } catch (x) { toast(x.message); } return poll();
+ }
+ if (t.hasAttribute('data-hexport')) return exportHistory();
  if (t.hasAttribute('data-botclear')) { if (confirm(T('botRemove') + '?')) return patch({ discordBot: { token: null } }); return; }
  if (t.dataset.del) { const a = [...st.settings[t.dataset.del]]; a.splice(+t.dataset.i, 1); return patch({ [t.dataset.del]: a }); }
  if (t.dataset.addprio) return patch({ priority: [...prio(), t.dataset.addprio] });
@@ -1300,6 +1499,14 @@ document.addEventListener('change', (e) => {
  if (t.id === 'langTop' || t.hasAttribute('data-lang-sel')) return setLang(t.value);
  if (t.dataset.flag) { UI.inv[t.dataset.flag] = t.checked; return renderInventory(); }
  if (t.id === 'potCh') { UI.potCh = t.value; return drawPot(); }
+ if (t.dataset.cm) {
+  api('/api/settings', { claimMode: { kind: t.dataset.cm, key: t.dataset.key, mode: t.value || 'inherit' } })
+   .then(async () => { toast(T('saved')); await poll(); const m = document.querySelector('.modal-bg'); if (m) { m.remove(); showDetail(t.dataset.cid); } })
+   .catch((x) => toast(x.message));
+  return;
+ }
+ if (t.id === 'histGame') { UI.histGame = t.value; UI.histPage = 0; return renderAnalytics(); }
+ if (t.id === 'histFrom') { UI.histFrom = t.value; UI.histPage = 0; return renderAnalytics(); }
  if (t.dataset.sw) {
   const k = t.dataset.sw;
   if (k === 'dark') return setDark(t.checked);
@@ -1317,6 +1524,13 @@ document.addEventListener('submit', async (e) => {
   if (!ch || !(goal > 0)) return;
   fm.reset(); document.activeElement?.blur();
   return patch({ pointsGoals: [...st.settings.pointsGoals.map(({ channel, goal }) => ({ channel, goal })), { channel: ch, goal }] });
+ }
+ if (fm.hasAttribute('data-tg')) {
+  const body = { chatId: fm.elements.chat.value.trim() };
+  if (fm.elements.token.value.trim()) body.token = fm.elements.token.value.trim();
+  document.activeElement?.blur();
+  try { await api('/api/settings', { telegram: body }); fm.elements.token.value = ''; toast(T('saved')); } catch (x) { toast(x.message); }
+  UI.lastSettings = ''; return poll();
  }
  if (fm.hasAttribute('data-bot')) {
   const body = { ownerId: fm.elements.owner.value.trim() };
@@ -1380,10 +1594,16 @@ function campGames() {
  }
  return [...m.values()].sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name));
 }
+// LINKED / NOT LINKED for a game on your list: linked when any of its known campaigns is.
+function linkPill(name) {
+ const cs = (st.campaigns || []).filter((c) => lc(c.game.name) === lc(name));
+ if (!cs.length) return '';
+ return cs.some((c) => c.linked) ? `<span class="pill ok xs">${T('cgLinked')}</span>` : `<span class="pill bad xs">${T('notLinked')}</span>`;
+}
 function campGamesHtml() {
  const all = campGames(), list = all.filter((g) => !inPrio(g.name));
  const tag = (g) => g.rank === 0 ? `<span class="pill ok">✓ ${T('cgLinked')}</span>` : g.rank === 1 ? `<span class="pill vio">${T('tryTag')}</span>` : `<span class="pill bad">${T('notLinked')}</span>`;
- return `<section class="panel cg-panel"><div class="cg-h"><h2>${T('cgTitle', list.length)}</h2>${list.length ? `<button class="btn xs" data-addprio-all>+ ${T('cgAll')}</button>` : ''}</div><p class="help">${T('cgHelp')}</p>
+ return `<section class="panel cg-panel"><div class="cg-h"><h2>${T('cgTitle', list.length)}</h2>${list.some((g) => g.rank === 0) ? `<button class="btn xs" data-addprio-linked>+ ${T('selLinked')}</button>` : ''}${list.length ? `<button class="btn xs" data-addprio-all>+ ${T('cgAll')}</button>` : ''}</div><p class="help">${T('cgHelp')}</p>
   ${list.length ? `<div class="cg-list">${list.map((g) => `<div class="cg-i">${thumb(g.game, 'xs')}<span class="cg-n"><b>${esc(g.name)}</b><small>${esc(g.n > 1 ? T('cgN', g.n) : g.camp)}</small></span>${tag(g)}<button class="btn xs" data-addprio="${esc(g.name)}" aria-label="${esc(T('add'))} ${esc(g.name)}">+</button></div>`).join('')}</div>` : `<p class="small dim">${T(all.length ? 'cgNone' : 'cgEmpty')}</p>`}</section>`;
 }
 // ---------------------------------------------------------------- game autocomplete
@@ -1520,6 +1740,7 @@ addEventListener('scroll', pauseMenuClose, { passive: true });
 document.addEventListener('click', (e) => {
  const it = e.target.closest?.('[data-invtab]');
  if (it) { UI.invTab = it.dataset.invtab; renderInventory(); return; }
+ if (e.target.closest?.('[data-addprio-linked]') && st) { const add = campGames().filter((g) => g.rank === 0 && !inPrio(g.name)).map((g) => g.name); if (add.length) patch({ priority: [...prio(), ...add] }); return; }
  if (e.target.closest?.('[data-addprio-all]') && st) { const add = campGames().filter((g) => !inPrio(g.name)).map((g) => g.name); if (add.length) patch({ priority: [...prio(), ...add] }); return; }
  const b = e.target.closest?.('[data-mt]');
  if (!b || !st) return;

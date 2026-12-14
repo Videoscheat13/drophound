@@ -30,6 +30,11 @@ const TEXT = {
     betLost: 'Prediction lost',
     betRefund: 'Prediction refunded',
     goal: 'Channel points goal reached',
+    newCampaign: 'New drop campaign',
+    ends: 'Ends',
+    notLinked: 'Account not linked yet',
+    deadline: 'Drops won\'t make it in time',
+    deadlineBody: '{0} of {1} drops won\'t be done before the campaign ends, with the games ahead of it in your order.',
   },
   da: {
     claimed: 'Drop indløst',
@@ -53,6 +58,11 @@ const TEXT = {
     betLost: 'Forudsigelse tabt',
     betRefund: 'Forudsigelse refunderet',
     goal: 'Kanalpoint-mål nået',
+    newCampaign: 'Ny drop-kampagne',
+    ends: 'Slutter',
+    notLinked: 'Kontoen er ikke linket endnu',
+    deadline: 'Drops når det ikke',
+    deadlineBody: '{0} af {1} drops bliver ikke færdige, før kampagnen slutter, med de spil der ligger før den i din rækkefølge.',
   },
 };
 
@@ -84,8 +94,39 @@ export class Discord {
 
   async notify(kind, embed) {
     const s = this.getSettings();
-    if (!Discord.valid(s.webhookUrl) || !s.notify?.[kind]) return;
+    if (!s.notify?.[kind]) return;
+    if (s.telegram?.token && s.telegram?.chatId) {
+      this.telegram(embed).catch((e) => this.log(`Telegram notification failed: ${e.message}`));
+    }
+    if (!Discord.valid(s.webhookUrl)) return;
     try { await this.send({ embeds: [embed] }); } catch (e) { this.log(`Discord notification failed: ${e.message}`); }
+  }
+
+  /** Sends an embed as a Telegram message (photo + caption when it has a picture). */
+  async telegram(embed) {
+    const { token, chatId } = this.getSettings().telegram || {};
+    if (!token || !chatId) throw new Error('Set a Telegram bot token and chat id first');
+    const h = (x) => String(x ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    // Discord markdown -> Telegram HTML: **bold** and [text](url).
+    const md = (x) => h(x).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g, '<a href="$2">$1</a>')
+      .replace(/&lt;t:(\d+):\w&gt;/g, (_, sec) => new Date(sec * 1000).toLocaleString('da-DK', { dateStyle: 'short', timeStyle: 'short' }));
+    const text = `<b>${h(embed.title)}</b>\n${md(embed.description || '')}`.slice(0, 1000);
+    const photo = embed.thumbnail?.url;
+    const method = photo ? 'sendPhoto' : 'sendMessage';
+    const body = photo ? { chat_id: chatId, photo, caption: text, parse_mode: 'HTML' }
+      : { chat_id: chatId, text, parse_mode: 'HTML', disable_web_page_preview: true };
+    const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20_000),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!j.ok) {
+      if (photo) return this.telegram({ ...embed, thumbnail: undefined }); // picture refused: send text only
+      throw new Error(j.description || `Telegram answered ${res.status}`);
+    }
+  }
+
+  testTelegram() {
+    return this.telegram({ title: this.t.test, description: this.t.testBody });
   }
 
   claimed({ name, game, image }) {
@@ -102,6 +143,17 @@ export class Discord {
     return this.notify('gameDone', { title: `🏁 ${this.t.gameDone}`, description: `**${game}**
 ${campaign}
 ${this.t.gameDoneBody}`, color: GREEN, thumbnail: image ? { url: image } : undefined, timestamp: new Date().toISOString() });
+  }
+
+  newCampaign({ game, campaign, image, endAt, linked }) {
+    const ends = endAt ? `\n${this.t.ends} <t:${Math.floor(Date.parse(endAt) / 1000)}:R>` : '';
+    return this.notify('newCampaign', { title: `🆕 ${this.t.newCampaign}`, description: `**${game}**\n${campaign}${ends}${linked ? '' : `\n⚠️ ${this.t.notLinked}`}`, color: PURPLE, thumbnail: image ? { url: image.replace('{width}', '144').replace('{height}', '192') } : undefined, timestamp: new Date().toISOString() });
+  }
+
+  deadline({ game, campaign, miss, total, endAt, image }) {
+    const ends = endAt ? `\n${this.t.ends} <t:${Math.floor(Date.parse(endAt) / 1000)}:R>` : '';
+    const body = this.t.deadlineBody.replace('{0}', miss).replace('{1}', total);
+    return this.notify('deadline', { title: `⏰ ${this.t.deadline}`, description: `**${game}**\n${campaign}\n${body}${ends}`, color: AMBER, thumbnail: image ? { url: image.replace('{width}', '144').replace('{height}', '192') } : undefined, timestamp: new Date().toISOString() });
   }
 
   mention({ channel, user, text }) {

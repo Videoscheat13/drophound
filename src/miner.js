@@ -9,6 +9,7 @@ import { DiscordBot } from './discordbot.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const t = (s) => (s ? Date.parse(s) : NaN);
+const endOf = (s) => (Number.isFinite(t(s)) ? t(s) : Infinity);
 
 const WATCH_INTERVAL = 20_000;          // check on the server browser every 20 s
 const CLAIM_RETRY_MS = 10 * 60_000;     // wait before retrying a drop that didn't claim
@@ -16,20 +17,23 @@ const CLAIM_MANUAL_AFTER = 3;           // failed attempts before a drop is list
 const INVENTORY_INTERVAL = 5 * 60_000;  // re-read progress / campaigns
 const CAMPAIGN_LIST_INTERVAL = 30 * 60_000; // re-read the full campaign list via the browser
 const DISCOVER_INTERVAL = 30 * 60_000;  // look up drops for the games we care about
-const WIDE_INTERVAL = 30 * 60_000;      // scan Twitch's categories for other campaigns (when the full list is blocked)
+const WIDE_INTERVAL = 15 * 60_000;      // scan Twitch's categories for other campaigns (when the full list is blocked)
 const PROBE_MS = 10 * 60_000;           // how long to try a new campaign before deciding the game isn't linked
 const PROBE_FAIL_MS = 24 * 3600_000;    // then leave that game alone this long
 const BAD_CHANNEL_MS = 10 * 60_000;     // skip a channel that kept failing
 const NO_PROGRESS_MS = 15 * 60_000;     // give up on a campaign that isn't progressing...
 const STALL_MS = 60 * 60_000;           // ...for this long
+const CHANNEL_STALL_MS = 8 * 60_000;    // minutes stuck on one channel: try another channel first
 const SKIP_GAME_MS = 6 * 3600_000;      // "skip this game" lasts this long
-const SAVE_EVERY_MS = 5 * 60_000;
+const SAVE_EVERY_MS = 60_000;
 const CARD_EVERY_TICKS = 15;            // Discord status card every ~5 minutes
 const STUCK_MS = 30 * 60_000;           // nothing playing this long while it should → restart the browser
 const STEP_LIMIT_MS = 10 * 60_000;      // one loop step taking longer than this means it hangs: restart the miner
 const WATCH_CALL_MS = 2 * 60_000;       // the browser gets this long to report on the stream
 const BROWSER_FAILS = 3;                // tab crashes in a row before the whole browser is restarted
 const SWITCH_LAG_MS = 15 * 60_000;      // Twitch keeps crediting the previous channel for a while after a switch
+const PLAN_SWITCH_MS = 3 * 60_000;      // planner: time lost on each switch to a new campaign
+const PLAN_WARN_MS = 12 * 3600_000;     // planner: repeat a "won't make it" warning at most this often
 const DROP_TYPES = ['item', 'badge', 'emote', 'other'];
 const BET_STRATEGIES = ['SMART', 'MOST_VOTED', 'HIGH_ODDS', 'PERCENTAGE', 'VALUE'];
 const typeOf = (distributionType) => ({ DIRECT_ENTITLEMENT: 'item', BADGE: 'badge', EMOTE: 'emote' }[distributionType] || 'other');
@@ -43,6 +47,7 @@ const DEFAULT_SETTINGS = {
   priority: [],
   priorityOnly: false,
   fallbackAny: true,
+  afterListCampaigns: false,     // after the list: every game with a campaign now (linked, then to try, then unlinked)
   tryNew: true,          // try campaigns found on other games' streams to see if Twitch counts them
   excludeGames: [],
   ignoreCampaigns: [],   // [{ id, name, game }]
@@ -50,7 +55,7 @@ const DEFAULT_SETTINGS = {
   autoChests: true,
   idleChannels: [],
   webhookUrl: '',
-  notify: { claimed: true, idle: false, problems: true },
+  notify: { claimed: true, idle: false, problems: true, newCampaign: true, deadline: true },
   statusCard: false,
   statusMessageId: null,
   forceIdle: false,
@@ -58,9 +63,11 @@ const DEFAULT_SETTINGS = {
   dropTypes: { item: true, badge: true, emote: true, other: true },
   preferSmall: false,
   preferFollowed: false,          // among drop channels, pick ones you follow first
-  sortMode: 'list',               // list | deadline | reward
+  farmUnlinked: false,            // also watch campaigns whose game account isn't linked (after the linked ones)
+  sortMode: 'list',               // list | deadline | reward | closest
   rewardOrder: ['item', 'badge', 'emote', 'other'],
   autoAddLinked: false,
+  pruneDead: { on: false, days: 30 }, // remove list games that haven't had a campaign this many days
   refreshMinutes: 5,
   dailyWatch: { games: [], minutes: 60 },
   schedule: { on: false, start: '22:00', stop: '08:00' },
@@ -69,8 +76,13 @@ const DEFAULT_SETTINGS = {
   bets: { on: false, strategy: 'SMART', percent: 5, max: 5000, minBalance: 1000, gap: 20, delay: 30, channels: [] },
   pointsGoals: [],                // [{ channel, goal, hit }]
   discordBot: { token: '', ownerId: '' },
+  telegram: { token: '', chatId: '' }, // Telegram bot notifications (same events as Discord)
+  autoClaim: true,                // claim finished drops automatically
+  planner: { on: true, warn: true },       // deadline planner: reorder so fewer drops miss their deadline
+  streak: { on: false, channels: [], minutes: 15 }, // keep watch streaks: watch each channel once per stream
+  claimModes: { games: {}, campaigns: {} }, // per game (lowercased name) / campaign id: 'auto' | 'manual'
 };
-const NESTED = ['notify', 'dropTypes', 'dailyWatch', 'schedule', 'bets', 'discordBot'];
+const NESTED = ['notify', 'dropTypes', 'dailyWatch', 'schedule', 'bets', 'discordBot', 'telegram', 'claimModes', 'planner', 'streak', 'pruneDead'];
 
 const strList = (v, max = 100) => (Array.isArray(v) ? v : String(v || '').split('\n'))
   .map((s) => String(s).trim()).filter(Boolean).slice(0, max);
@@ -120,14 +132,19 @@ export class Miner {
     this.noProgressSince = null;
     this.progressMark = null;
     this.elsewhere = null;
-    this.pauseUntil = null;       // timed pause: resume at this time (memory only; a restart resumes)
+    this.pauseUntil = this.store.pauseUntil || null; // timed pause: resume at this time (kept across restarts)
     this.bans = new Map();        // channelId -> { permanent, until, at }: channels you're banned on
     this.nextTrigger = null;      // next campaign/drop start or end within the hour: refresh then
     this.recentChannels = new Map(); // lowercased login -> last time the miner played it (switch lag, not another device)
+    const lw = this.store.lastWatch; // survives restarts: Twitch keeps crediting that channel for a while
+    if (lw?.login && Date.now() - lw.at < SWITCH_LAG_MS) this.recentChannels.set(lw.login, lw.at);
     this.browserFails = 0;        // our own tab crashing or hanging, in a row
     this.stepStarted = 0;         // when the running loop step began (watchdog)
     this.stallCount = new Map();  // campaignId -> times it stalled while "counting" (longer skip on repeat)
     this.stallMs = new Map();     // campaignId -> how long the current skip lasts
+    for (const [id, [at, ms]] of Object.entries(this.store.stalled || {})) { // skips survive a restart
+      if (Date.now() - at < ms) { this.stalled.set(id, at); this.stallMs.set(id, ms); }
+    }
     this.hadDrops = false;
     this.lastSave = Date.now();
     this.setStatus('starting', null, 'Starting');
@@ -139,6 +156,8 @@ export class Miner {
     this.watchState = null;
     this.claimTried = new Map();  // dropId -> last attempt
     this.claimFails = new Map();  // dropId -> failed attempts
+    this.recorded = new Set();    // dropIds already added to the claim history
+    this.doneCamps = new Set();   // campaigns already announced as fully claimed
     this.discord = new Discord({
       getSettings: () => this.settings,
       setSetting: (k, v) => { this.settings[k] = v; this.save(); },
@@ -161,6 +180,7 @@ export class Miner {
   }
 
   save() {
+    this.store.stalled = Object.fromEntries([...(this.stalled || [])].map(([id, at]) => [id, [at, this.stallMs?.get(id) || STALL_MS]]));
     const days = this.store.stats?.days || {};
     const keep = Object.keys(days).sort().slice(-60);
     for (const d of Object.keys(days)) if (!keep.includes(d)) delete days[d];
@@ -223,16 +243,16 @@ export class Miner {
         .filter((c) => c && typeof c.id === 'string')
         .map((c) => ({ id: c.id.slice(0, 64), name: String(c.name || '').slice(0, 120), game: String(c.game || '').slice(0, 80) }));
     }
-    for (const k of ['priorityOnly', 'fallbackAny', 'tryNew', 'autoChests', 'statusCard', 'forceIdle', 'preferSmall', 'preferFollowed', 'autoAddLinked', 'idleFollowed', 'claimMoments']) {
+    for (const k of ['priorityOnly', 'fallbackAny', 'tryNew', 'autoChests', 'statusCard', 'forceIdle', 'preferSmall', 'preferFollowed', 'farmUnlinked', 'autoAddLinked', 'idleFollowed', 'claimMoments', 'autoClaim', 'afterListCampaigns']) {
       if (typeof p[k] === 'boolean') s[k] = p[k];
     }
     if (p.notify && typeof p.notify === 'object') {
-      for (const k of ['claimed', 'idle', 'problems', 'gameDone', 'mentions', 'bets', 'goals']) if (typeof p.notify[k] === 'boolean') s.notify[k] = p.notify[k];
+      for (const k of ['claimed', 'idle', 'problems', 'gameDone', 'mentions', 'bets', 'goals', 'newCampaign', 'deadline']) if (typeof p.notify[k] === 'boolean') s.notify[k] = p.notify[k];
     }
     if (p.dropTypes && typeof p.dropTypes === 'object') {
       for (const k of DROP_TYPES) if (typeof p.dropTypes[k] === 'boolean') s.dropTypes[k] = p.dropTypes[k];
     }
-    if (['list', 'deadline', 'reward'].includes(p.sortMode)) s.sortMode = p.sortMode;
+    if (['list', 'deadline', 'reward', 'closest'].includes(p.sortMode)) s.sortMode = p.sortMode;
     if (Array.isArray(p.rewardOrder)) {
       const o = p.rewardOrder.filter((x) => DROP_TYPES.includes(x));
       s.rewardOrder = [...new Set([...o, ...DROP_TYPES])];
@@ -279,15 +299,60 @@ export class Miner {
       }
       this.bot.configure(s.discordBot.token, s.discordBot.ownerId);
     }
+    if (p.telegram && typeof p.telegram === 'object') {
+      const tg = p.telegram;
+      if (typeof tg.token === 'string' && tg.token.trim()) {
+        const tok = tg.token.trim();
+        if (!/^\d{5,15}:[\w-]{30,}$/.test(tok)) throw new Error('That does not look like a Telegram bot token (123456789:ABC…).');
+        s.telegram.token = tok;
+      }
+      if (tg.token === null) s.telegram.token = '';
+      if ('chatId' in tg) {
+        const id = String(tg.chatId || '').trim();
+        if (id && !/^-?\d{3,20}$/.test(id)) throw new Error('The Telegram chat id is a number (send /start to your bot, then ask @userinfobot).');
+        s.telegram.chatId = id;
+      }
+    }
+    if (p.claimModes && typeof p.claimModes === 'object') { // whole map, e.g. from a backup
+      const clean = (o, n) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {})
+        .filter(([k, v]) => k && (v === 'auto' || v === 'manual')).slice(0, 500).map(([k, v]) => [String(k).slice(0, n), v]));
+      s.claimModes = { games: clean(p.claimModes.games, 80), campaigns: clean(p.claimModes.campaigns, 64) };
+    }
+    if (p.claimMode && typeof p.claimMode === 'object') {
+      // { kind: 'game' | 'campaign', key, mode: 'auto' | 'manual' | 'inherit' }
+      const { kind, key, mode } = p.claimMode;
+      const bag = kind === 'game' ? s.claimModes.games : kind === 'campaign' ? s.claimModes.campaigns : null;
+      const k = kind === 'game' ? String(key || '').toLowerCase().slice(0, 80) : String(key || '').slice(0, 64);
+      if (bag && k) {
+        if (mode === 'auto' || mode === 'manual') bag[k] = mode; else delete bag[k];
+        this.claimFails.clear();
+        this.claimTried.clear();
+        this.needRefresh = true;
+        this.wake();
+      }
+    }
+    if (p.pruneDead && typeof p.pruneDead === 'object') {
+      if (typeof p.pruneDead.on === 'boolean') s.pruneDead.on = p.pruneDead.on;
+      if ('days' in p.pruneDead) s.pruneDead.days = clampInt(p.pruneDead.days, 7, 180, 30);
+    }
+    if (p.planner && typeof p.planner === 'object') {
+      for (const k of ['on', 'warn']) if (typeof p.planner[k] === 'boolean') s.planner[k] = p.planner[k];
+    }
+    if (p.streak && typeof p.streak === 'object') {
+      const st = p.streak;
+      if (typeof st.on === 'boolean') s.streak.on = st.on;
+      if ('minutes' in st) s.streak.minutes = clampInt(st.minutes, 5, 30, 15);
+      if ('channels' in st) s.streak.channels = [...new Set(strList(st.channels, 40).map(login).filter((x) => /^[a-z0-9_]{2,25}$/.test(x)))];
+    }
     if (p.lang === 'da' || p.lang === 'en') s.lang = p.lang;
     if (typeof p.running === 'boolean' && p.running !== s.running) {
       s.running = p.running;
-      if (p.running) this.pauseUntil = null; // resumed by hand: forget any timed pause
+      if (p.running) { this.pauseUntil = null; this.store.pauseUntil = null; } // resumed by hand: forget any timed pause
       this.log(p.running ? 'Mining resumed' : 'Mining paused');
     }
     this.save();
     if ('statusCard' in p || 'running' in p || 'lang' in p) this.pushStatusCard();
-    if (Object.keys(p).some((k) => !['lang', 'webhookUrl', 'notify', 'statusCard', 'bets', 'pointsGoals', 'discordBot', 'claimMoments'].includes(k))) {
+    if (Object.keys(p).some((k) => !['lang', 'webhookUrl', 'notify', 'statusCard', 'bets', 'pointsGoals', 'discordBot', 'claimMoments', 'telegram', 'autoClaim', 'claimMode'].includes(k))) {
       this.current = null;
       this.needRefresh = true;
       this.wake();
@@ -325,6 +390,7 @@ export class Miner {
   }
 
   async testWebhook() { await this.discord.test(); }
+  async testTelegram() { await this.discord.testTelegram(); }
 
   async startLogin() {
     const d = await this.twitch.startDeviceLogin();
@@ -488,6 +554,7 @@ export class Miner {
     }
     if (!this.settings.running && this.pauseUntil && Date.now() >= this.pauseUntil) {
       this.pauseUntil = null;
+      this.store.pauseUntil = null;
       this.updateSettings({ running: true });
       this.log('Timed pause is over; mining again');
     }
@@ -505,6 +572,12 @@ export class Miner {
     }
     if (this.web.status !== 'ok') return idle('needBrowser', 'Sign in the server browser to start watching');
 
+    if (this.current?.streak && Date.now() >= this.current.streak.until) {
+      this.log(`Watch streak: done with ${this.current.channel.displayName} (no streak bonus seen; it may not have been due)`);
+      this.streakDone(this.current.streak, false);
+      this.current = null;
+      this.needRefresh = true;
+    }
     if (this.nextTrigger && Date.now() >= this.nextTrigger) {
       this.nextTrigger = null;
       this.needRefresh = true; // a campaign or drop just started or ended
@@ -526,7 +599,7 @@ export class Miner {
       this.chat.set(null);
       return;
     }
-    this.chat.set(this.settings.notify.mentions && this.settings.webhookUrl ? this.current.channel.login : null, this.user?.login);
+    this.chat.set(this.settings.notify.mentions && (this.settings.webhookUrl || this.settings.telegram.token) ? this.current.channel.login : null, this.user?.login);
 
     const ch = this.current.channel;
     const w = await within(this.browser.watch(ch.login, { chests: this.settings.autoChests }), WATCH_CALL_MS, 'the server browser')
@@ -547,6 +620,10 @@ export class Miner {
       return idle('needBrowser', 'Sign in the server browser to start watching');
     }
     if (w.points) this.recordPoints(ch.login, w.points);
+    if (w.streaks && Object.keys(w.streaks).length) {
+      const ws = (this.store.watchStreaks ||= {});
+      for (const [l, n] of Object.entries(w.streaks)) ws[l] = { n, at: Date.now() };
+    }
     if (w.chestClaimed) {
       this.day().chests++;
       this.log(`Claimed a channel points bonus on ${ch.displayName}`);
@@ -555,6 +632,7 @@ export class Miner {
       this.watchFails = 0;
       this.browserFails = 0;
       this.recentChannels.set(ch.login.toLowerCase(), Date.now());
+      this.store.lastWatch = { login: ch.login.toLowerCase(), at: Date.now() };
       this.lastPlaying = Date.now();
       const d = this.day();
       const step = WATCH_INTERVAL / 60_000;
@@ -570,7 +648,8 @@ export class Miner {
       } else {
         if (this.current.idle) d.idleMin += step;
         else d.min[this.current.gameName] = (d.min[this.current.gameName] || 0) + step;
-        this.setStatus(this.current.idle ? 'idleWatching' : 'watching', ch.displayName,
+        if (this.current.streak) this.setStatus('streakWatching', ch.displayName, `Watch streak: ${ch.displayName}`);
+        else this.setStatus(this.current.idle ? 'idleWatching' : 'watching', ch.displayName,
           this.current.idle ? `Watching ${ch.displayName} for channel points` : `Watching ${ch.displayName}`);
       }
     } else if (Date.now() - this.lastPlaying > STUCK_MS) {
@@ -634,10 +713,36 @@ export class Miner {
     }
 
     await this.discover(dashCampaigns);
-    if (!list.length) await this.wideScan();
+    if (!list.length) { await this.wideScan(); await this.spotScan(); }
     else this.wide.clear();
+    if (!inv?.currentUser?.inventory && this.campaigns.length) {
+      this.log('Couldn\'t read your drops inventory from Twitch; keeping the last known campaigns');
+      return;
+    }
+    const before = new Map();
+    const prev = new Map(); // ready drops, to spot ones that vanish when they get claimed
+    for (const c of this.campaigns) {
+      if (c.source !== 'inventory') continue; // only the inventory's claim state is reliable
+      for (const d of c.drops) {
+        before.set(d.id, d.claimed);
+        if (!d.claimed && d.req && d.cur >= d.req) prev.set(d.id, { c, d });
+      }
+    }
     this.campaigns = this.buildCampaigns(dashCampaigns, inventory);
     this.lastInventory = Date.now();
+    this.noteNewCampaigns();
+    this.pruneDeadGames();
+    // Twitch now claims some drops by itself: record any that turned claimed since the last read.
+    for (const c of this.campaigns) {
+      for (const d of c.drops) if (d.claimed && before.get(d.id) === false) this.recordClaim(c, d);
+    }
+    // A finished campaign leaves the in-progress list: its last drop is then only an awarded benefit.
+    const seen = new Set(this.campaigns.flatMap((c) => c.drops.map((d) => d.id)));
+    for (const [id, { c, d }] of prev) {
+      if (seen.has(id) || !d.benefitIds?.length) continue;
+      const since = t(d.startAt || c.startAt);
+      if (d.benefitIds.every((b) => this.awarded.get(b) >= since)) this.recordClaim(c, { ...d, claimed: true });
+    }
     if (this.settings.autoAddLinked) this.addLinkedGames();
   }
 
@@ -694,6 +799,7 @@ export class Miner {
         const streams = await this.twitch.getDropsStreams(slug, 5);
         for (const st of streams.slice(0, 2)) {
           for (const c of await this.twitch.getAvailableDrops(st.id)) {
+            if (!c?.game) continue; // Twitch sometimes returns a campaign without its game
             // A channel can also offer campaigns of other games (e.g. Twitch's own); only give it this game's slug if it matches.
             const same = (c.game.displayName || c.game.name || '').toLowerCase() === name.toLowerCase();
             if (!found.has(c.id) && c.game) found.set(c.id, { ...c, game: { ...c.game, slug: c.game.slug || (same ? slug : null) } });
@@ -716,7 +822,12 @@ export class Miner {
     this.lastWide = Date.now();
     try {
       const mine = this.settings.priority.map((n) => this.slugs.get(n)).filter(Boolean);
-      const { channels, games } = await this.twitch.dropsChannelsWide(mine, 5);
+      const { channels, games } = await this.twitch.dropsChannelsWide(mine, 6);
+      // Channels you follow that are live: they often run drops for games outside the top lists.
+      const have = new Set(channels.map((c) => String(c.id)));
+      for (const f of await this.twitch.followedLive(100).catch(() => [])) {
+        if (!have.has(String(f.id))) { have.add(String(f.id)); channels.push({ id: f.id, login: f.login, displayName: f.displayName, gameId: f.gameId }); }
+      }
       const lists = await this.twitch.getAvailableDropsMany(channels.map((c) => c.id));
       const found = new Map();
       lists.forEach((list, i) => {
@@ -737,6 +848,70 @@ export class Miner {
       if (e instanceof AuthError) throw e;
       this.log(`Wide campaign search failed: ${e.message}`);
     }
+  }
+
+  /**
+   * Between wide scans: asks Twitch which campaigns run on the channels the miner is looking at right
+   * now (the one it watches and the others in the list), so a new campaign shows up within minutes.
+   */
+  async spotScan() {
+    const ids = [...new Set([this.current?.channel?.id, ...(this.channelList?.channels || []).map((c) => c.id)].filter(Boolean).map(String))];
+    if (!ids.length) return;
+    try {
+      const lists = await this.twitch.getAvailableDropsMany(ids.slice(0, 30));
+      lists.forEach((list, i) => {
+        const login = (this.channelList?.channels || []).find((c) => String(c.id) === ids[i])?.login || this.current?.channel?.login;
+        for (const c of list) {
+          if (!c.game || !(c.timeBasedDrops || []).some((d) => d.requiredMinutesWatched > 0)) continue;
+          if (this.wide.has(c.id) || this.discovered.has(c.id)) continue;
+          this.wide.set(c.id, { ...c, seenOn: login ? [login] : [], game: { ...c.game, slug: c.game.slug || this.slugs.get(c.game.displayName || c.game.name) || null } });
+        }
+      });
+    } catch (e) {
+      if (e instanceof AuthError) throw e;
+    }
+  }
+
+  /** Logs (and notifies about) campaigns seen for the first time, for games on your list or with a linked account. */
+  /**
+   * Remembers when each game on the list last had a running or upcoming campaign, and (when the
+   * switch is on) takes games off the list that haven't had one for `pruneDead.days` days.
+   */
+  pruneDeadGames() {
+    const now = Date.now();
+    const seen = (this.store.gameSeen ||= {});
+    for (const c of this.campaigns) {
+      if (t(c.endAt) > now && (c.status === 'ACTIVE' || c.status === 'UPCOMING')) {
+        seen[c.game.name.toLowerCase()] = now;
+        if (c.game.slug) seen[c.game.slug] = now;
+      }
+    }
+    const list = this.settings.priority;
+    for (const g of list) seen[g.toLowerCase()] ||= now; // new on the list: its clock starts now
+    for (const k of Object.keys(seen)) if (now - seen[k] > 365 * 86_400_000) delete seen[k];
+    const pd = this.settings.pruneDead;
+    if (!pd?.on || !this.campaigns.length) return;
+    const dead = list.filter((g) => now - seen[g.toLowerCase()] > pd.days * 86_400_000);
+    if (!dead.length) return;
+    this.settings.priority = list.filter((g) => !dead.includes(g));
+    for (const g of dead) this.log(`Removed ${g} from your games list: no campaign for ${pd.days} days`);
+    this.save();
+  }
+
+  noteNewCampaigns() {
+    const now = Date.now();
+    const first = !this.store.knownCamps;
+    const known = (this.store.knownCamps ||= {});
+    const list = this.settings.priority.map((g) => g.toLowerCase());
+    for (const c of this.campaigns) {
+      if (known[c.id]) continue;
+      known[c.id] = now;
+      if (first || !this.isActive(c) || !c.drops.some((d) => d.req > 0)) continue;
+      if (!list.includes(c.game.name.toLowerCase()) && !c.linked) continue;
+      this.log(`New campaign: ${c.name} (${c.game.name})`);
+      this.discord.newCampaign({ game: c.game.name, campaign: c.name, image: c.image || c.game.boxArt, endAt: c.endAt, linked: c.linked });
+    }
+    for (const [id, at] of Object.entries(known)) if (now - at > 90 * 24 * 3600_000) delete known[id];
   }
 
   /** Fetches profile pictures for the channels the dashboard shows (only new ones; all again once a day). */
@@ -776,6 +951,7 @@ export class Miner {
 
   buildCampaigns(dashCampaigns, inventory) {
     const awarded = new Map((inventory.gameEventDrops || []).map((g) => [g.id, t(g.lastAwardedAt)]));
+    this.awarded = awarded;
     const out = new Map();
     const add = (c, source) => {
       if (c?.game && !out.has(c.id)) out.set(c.id, this.normalize(c, awarded, source));
@@ -790,7 +966,16 @@ export class Miner {
     for (const c of this.discovered.values()) add(c, 'discovered');
     // Seen on other games' streams: shown on the dashboard, but never farmed until the game is on your list.
     for (const c of this.wide.values()) add(c, 'wide');
-    return [...out.values()];
+    const list = [...out.values()];
+    // Twitch links the game account once per game, but a new campaign (e.g. "day 3") can show up
+    // as not linked before you've watched it. Remember games seen linked and trust that.
+    const known = (this.store.linkedGames ||= {}), now = Date.now();
+    for (const [id, at] of Object.entries(known)) if (now - at > 60 * 86_400_000) delete known[id];
+    for (const c of list) if (c.linked && !c.noLink && !c.probe) known[c.game.id] = now;
+    for (const c of list) {
+      if (!c.linked && !c.noLink && known[c.game.id]) { c.linked = true; c.probe = false; }
+    }
+    return list;
   }
 
   normalize(c, awarded, source) {
@@ -810,6 +995,7 @@ export class Miner {
         req: d.requiredMinutesWatched || 0,
         cur: Math.min(self.currentMinutesWatched || 0, d.requiredMinutesWatched || 0),
         claimId: self.dropInstanceID || null,
+        benefitIds: benefits.map((b) => b.id).filter(Boolean),
         claimed,
         pre: (d.preconditionDrops || []).map((p) => p?.id).filter(Boolean),
         startAt: d.startAt,
@@ -861,12 +1047,14 @@ export class Miner {
 
   remainingDrops(c, now = Date.now()) {
     const types = this.settings.dropTypes;
-    const open = (d) => !d.claimed && d.req > 0 && !this.isBlacklisted(d) && !(now < t(d.startAt)) && !(now >= t(d.endAt));
+    // With the planner on, a drop that can't be finished even when watched non-stop from now is left out.
+    const late = (d) => this.settings.planner?.on && d.cur + (Math.min(endOf(c.endAt), endOf(d.endAt)) - now) / 60_000 + 5 < d.req; // 5 min grace for stale progress
+    const open = (d) => !d.claimed && d.req > 0 && d.cur < d.req && !this.isBlacklisted(d) && !(now < t(d.startAt)) && !(now >= t(d.endAt)) && !late(d);
     // A drop behind an earlier one counts only if that one is claimed or can still be earned.
     const byId = new Map(c.drops.map((d) => [d.id, d]));
     const reachable = (d, seen = new Set()) => (d.pre || []).every((id) => {
       const p = byId.get(id);
-      if (!p || p.claimed) return true;
+      if (!p || p.claimed || (p.req && p.cur >= p.req)) return true; // earned: it gets claimed
       if (seen.has(id)) return false;
       seen.add(id);
       return open(p) && reachable(p, seen);
@@ -918,6 +1106,7 @@ export class Miner {
     if (what === 'midnight') { const d = new Date(); d.setHours(24, 0, 0, 0); until = d.getTime(); }
     else if (Number(what) > 0) until = Date.now() + Math.min(Number(what), 7 * 24 * 60) * 60_000;
     this.pauseUntil = until;
+    this.store.pauseUntil = until;
     this.updateSettings({ running: false });
     if (until) this.log(`Paused until ${new Date(until).toLocaleTimeString('sv-SE').slice(0, 5)}`);
     this.wake();
@@ -928,7 +1117,7 @@ export class Miner {
     const list = this.settings.priority.map((s) => s.toLowerCase());
     const i = list.findIndex((p) => p === c.game.name.toLowerCase() || p === c.game.slug);
     if (i >= 0) return i;
-    return this.settings.priorityOnly && list.length && !includeAll ? null : list.length;
+    return this.settings.priorityOnly && list.length && !includeAll && !this.settings.afterListCampaigns ? null : list.length;
   }
 
   isStalled(c) {
@@ -944,25 +1133,178 @@ export class Miner {
   }
 
   candidates(includeAll = false) {
+    const after = !!this.settings.afterListCampaigns, n = this.settings.priority.length;
     return this.campaigns
-      .filter((c) => this.isActive(c) && (c.linked || (c.probe && this.settings.tryNew)) && !this.isExcluded(c) && !this.isStalled(c) &&
+      .filter((c) => this.isActive(c) && (c.linked || (c.probe && this.settings.tryNew) || this.settings.farmUnlinked || after) && !this.isExcluded(c) && !this.isStalled(c) &&
         !this.isSkipped(c) && this.remainingDrops(c).length)
       .map((c) => ({ c, r: this.rank(c, includeAll) }))
       .filter((x) => x.r !== null)
-      // Games known to work first; campaigns still to be tried come last.
-      .sort((a, b) => (a.c.probe - b.c.probe) || this.extraOrder(a.c, b.c) || a.r - b.r || t(a.c.endAt) - t(b.c.endAt))
+      // "Then games with a campaign": your list first, everything else after it.
+      // Within each: linked games first, then campaigns still to be tried, then unlinked ones.
+      .sort((a, b) => (after ? (a.r >= n) - (b.r >= n) : 0) || (this.tier(a.c) - this.tier(b.c)) || this.extraOrder(a.c, b.c) || a.r - b.r || t(a.c.endAt) - t(b.c.endAt))
       .map((x) => x.c);
   }
 
-  /** Optional orderings that come before the games list: soonest deadline, or reward type. */
+  tier(c) { return c.linked ? 0 : c.probe ? 1 : 2; }
+
+  /** Optional orderings that come before the games list: soonest deadline, closest to the next drop, or reward type. */
   extraOrder(a, b) {
     const s = this.settings;
     if (s.sortMode === 'deadline') return t(a.endAt) - t(b.endAt);
+    if (s.sortMode === 'closest') {
+      // Fewest watch minutes until the next drop is earned.
+      const left = (c) => Math.min(...this.remainingDrops(c).map((d) => Math.max(0, d.req - d.cur)), Infinity);
+      return left(a) - left(b);
+    }
     if (s.sortMode === 'reward') {
       const best = (c) => Math.min(...this.remainingDrops(c).map((d) => s.rewardOrder.indexOf(d.type || 'other')).concat(9));
       return best(a) - best(b);
     }
     return 0;
+  }
+
+  // ---------- deadline planner ----------
+
+  /**
+   * Plays a farming order forward in time (watching non-stop, a few minutes lost per switch):
+   * when each campaign starts and ends, and how many of its drops make their deadline.
+   * A campaign's drops count up together, so it takes as long as its longest drop.
+   */
+  simulate(list, from = Date.now()) {
+    let at = from;
+    return list.map((c) => {
+      const drops = this.remainingDrops(c, from);
+      const start = at + PLAN_SWITCH_MS;
+      const end = endOf(c.endAt);
+      let ok = 0, fin = start, need = 0;
+      for (const d of drops) {
+        const left = (d.req - d.cur) * 60_000;
+        need = Math.max(need, left);
+        const done = start + left;
+        if (done <= Math.min(end, endOf(d.endAt))) { ok++; fin = Math.max(fin, done); }
+      }
+      // The miner keeps watching until every drop is done or the campaign ends.
+      at = Math.min(end, start + need);
+      return { c, start, finish: ok ? fin : null, ok, total: drops.length, need: Math.round(need / 60_000), next: at };
+    });
+  }
+
+  /** Moves a campaign that would miss drops earlier (within its own group) when that saves more drops overall. */
+  planOrder(list, from = Date.now()) {
+    if (!this.settings.planner?.on || list.length < 2) return list;
+    const after = !!this.settings.afterListCampaigns, n = this.settings.priority.length;
+    const band = (c) => `${after && (this.rank(c, true) ?? n) >= n ? 1 : 0}${this.tier(c)}`;
+    const score = (o) => this.simulate(o, from).reduce((sum, x) => sum + x.ok, 0);
+    let order = [...list];
+    let best = score(order);
+    for (const c of list) {
+      const i = order.indexOf(c);
+      const me = this.simulate(order, from)[i];
+      if (me.ok === me.total) continue;
+      let pick = null;
+      for (let j = i - 1; j >= 0 && band(order[j]) === band(c); j--) {
+        const o = [...order.slice(0, j), c, ...order.slice(j, i), ...order.slice(i + 1)];
+        const sc = score(o);
+        if (sc > best) { best = sc; pick = o; }
+      }
+      if (pick) order = pick;
+    }
+    return order;
+  }
+
+  /** Runs the planner on what select() is about to farm; keeps the plan for the dashboard and warns about misses. */
+  makePlan(strict, extra) {
+    const now = Date.now();
+    strict = this.planOrder(strict, now);
+    const a = this.simulate(strict, now);
+    const from = a.length ? a[a.length - 1].next : now;
+    extra = this.planOrder(extra, from);
+    const b = this.simulate(extra, from);
+    this.plan = [...a, ...b].map((x) => ({
+      id: x.c.id, game: x.c.game.name, name: x.c.name, image: x.c.image || null,
+      start: x.start, finish: x.finish, endAt: x.c.endAt, ok: x.ok, total: x.total, need: x.need,
+    }));
+    if (this.settings.planner?.on && this.settings.planner.warn) {
+      this.planWarned ||= new Map();
+      const list = this.settings.priority.map((p) => p.toLowerCase());
+      for (const x of [...a, ...b]) {
+        const miss = x.total - x.ok;
+        if (!miss || (!x.c.linked && !list.includes(x.c.game.name.toLowerCase()))) continue;
+        const key = `${x.c.id}:${miss}`;
+        if (now - (this.planWarned.get(key) || 0) < PLAN_WARN_MS) continue;
+        this.planWarned.set(key, now);
+        const ends = new Date(endOf(x.c.endAt)).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+        this.log(`Deadline: ${miss} of ${x.total} drops of ${x.c.game.name} (${x.c.name}) won't be done before it ends (${ends}) with the games ahead of it`);
+        this.discord.deadline?.({ game: x.c.game.name, campaign: x.c.name, miss, total: x.total, endAt: x.c.endAt, image: x.c.image || x.c.game.boxArtURL });
+      }
+    }
+    return [strict, extra];
+  }
+
+  // ---------- watch streaks ----------
+
+  /** The streak channel to watch now: 'keep' while a streak watch runs, a live channel not yet watched this stream, or null. */
+  async streakDue() {
+    const sk = this.settings.streak;
+    const cur = this.current?.streak;
+    if (cur && Date.now() < cur.until) return 'keep';
+    if (!sk?.channels.length) { this.streakLive = []; return null; }
+    // Who's live is read even with the switch off, so the dashboard can show it.
+    const live = await this.twitch.getStreams(sk.channels).catch(() => []);
+    this.streakLive = live.filter((x) => x.live).map((x) => x.login.toLowerCase());
+    if (!sk.on) return null;
+    const done = (this.store.streaks ||= {});
+    for (const l of sk.channels) {
+      const x = live.find((st) => st.login.toLowerCase() === l);
+      if (!x?.live || !x.broadcastId || this.badChannels.has(x.id)) continue;
+      if (done[l]?.broadcastId === x.broadcastId) continue;
+      return x;
+    }
+    return null;
+  }
+
+  /** A streak watch ended: got = Twitch paid the streak bonus. Remembered per stream. */
+  streakDone(sk, got, points = 0) {
+    const store = (this.store.streaks ||= {});
+    const prev = store[sk.login];
+    store[sk.login] = { broadcastId: sk.broadcastId, at: Date.now(), got, count: (prev?.count || 0) + (got ? 1 : 0), points: (prev?.points || 0) + points };
+    if (got) this.day().streaks = (this.day().streaks || 0) + 1;
+    this.save();
+  }
+
+  /** 'auto' or 'manual' for a campaign: its own override, else its game's, else the global switch. */
+  claimModeOf(c) {
+    const m = this.settings.claimModes || {};
+    return m.campaigns?.[c.id] || m.games?.[c.game.name.toLowerCase()] || (this.settings.autoClaim === false ? 'manual' : 'auto');
+  }
+
+  clearHistory() {
+    const n = this.store.claimed.length;
+    this.store.claimed = [];
+    this.save();
+    this.log(`Drop history cleared (${n} entries)`);
+    return n;
+  }
+
+  /** Adds a claimed drop to the history once (claimed by DropHound or by Twitch itself). */
+  recordClaim(c, d) {
+    if (this.recorded.has(d.id)) return;
+    this.recorded.add(d.id);
+    this.log(`Claimed "${d.name}" (${c.game.name})`);
+    const entry = { name: d.name, game: c.game.name, image: d.image, at: new Date().toISOString() };
+    this.store.claimed.unshift(entry);
+    this.store.claimed = this.store.claimed.slice(0, 300);
+    this.store.stats.totalClaimed++;
+    this.day().claimed++;
+    this.discord.claimed(entry);
+    this.pushStatusCard();
+    const camp = this.campaigns.find((x) => x.id === c.id) || c;
+    if (camp.drops.every((x) => x.claimed) && !this.doneCamps.has(camp.id)) {
+      this.doneCamps.add(camp.id);
+      this.log(`All drops of ${camp.name} (${camp.game.name}) are claimed`);
+      this.discord.gameDone({ game: camp.game.name, campaign: camp.name, image: camp.image || camp.game.boxArt });
+    }
+    this.save();
   }
 
   /**
@@ -973,7 +1315,8 @@ export class Miner {
     const now = Date.now();
     const ready = [];
     for (const c of this.campaigns) {
-      if (!c.linked) continue; // Twitch won't hand out rewards for unlinked game accounts
+      if (!c.linked && !c.noLink) continue; // game rewards need a linked account to claim (farmUnlinked only watches)
+      if (this.claimModeOf(c) === 'manual') continue;          // you claim these yourself
       for (const d of c.drops) {
         if (d.claimed || !d.claimId || d.cur < d.req) continue;
         if (now - (this.claimTried.get(d.id) || 0) < CLAIM_RETRY_MS) continue;
@@ -986,7 +1329,9 @@ export class Miner {
 
     let clicked = 0;
     try {
-      clicked = await this.browser.claimAll();
+      // Only these drops: a campaign set to "claim myself" or an unlinked game must not be claimed along with them.
+      const keep = this.campaigns.some((c) => (this.claimModeOf(c) === 'manual' || (!c.linked && !c.noLink)) && c.drops.some((d) => !d.claimed && d.claimId && d.cur >= d.req));
+      clicked = await this.browser.claimAll(ready.map((r) => r.d.name.split(', ')[0]), keep);
     } catch (e) {
       this.log(`Claiming failed: ${e.message}`);
     }
@@ -996,19 +1341,8 @@ export class Miner {
     }
     for (const { c, d } of ready) {
       const fresh = this.campaigns.find((x) => x.id === c.id)?.drops.find((x) => x.id === d.id);
-      if (clicked && fresh?.claimed) {
-        this.log(`Claimed "${d.name}" (${c.game.name})`);
-        const entry = { name: d.name, game: c.game.name, image: d.image, at: new Date().toISOString() };
-        this.store.claimed.unshift(entry);
-        this.store.stats.totalClaimed++;
-        this.day().claimed++;
-        this.discord.claimed(entry);
-        this.pushStatusCard();
-        const camp = this.campaigns.find((x) => x.id === c.id);
-        if (camp && camp.drops.every((x) => x.claimed)) {
-          this.log(`All drops of ${camp.name} (${camp.game.name}) are claimed`);
-          this.discord.gameDone({ game: camp.game.name, campaign: camp.name, image: camp.image || camp.game.boxArt });
-        }
+      if (clicked && (fresh?.claimed || this.recorded.has(d.id))) {
+        this.recordClaim(c, d); // usually already done by refresh(); never counted twice
       } else {
         const n = (this.claimFails.get(d.id) || 0) + 1;
         this.claimFails.set(d.id, n);
@@ -1026,9 +1360,25 @@ export class Miner {
   async select() {
     for (const [id, at] of this.badChannels) if (Date.now() - at > BAD_CHANNEL_MS) this.badChannels.delete(id);
     const s = this.settings;
-    const strict = this.candidates(false);
-    const extra = s.priorityOnly && s.fallbackAny ? this.candidates(true).filter((c) => !strict.includes(c)) : [];
+    let strict = this.candidates(false);
+    let extra = s.priorityOnly && s.fallbackAny ? this.candidates(true).filter((c) => !strict.includes(c)) : [];
+    [strict, extra] = this.makePlan(strict, extra);
     const top = strict[0] || extra[0];
+
+    // Watch streak: a short visit to each streak channel once per stream (comes before drops).
+    if (!s.forceIdle) {
+      const due = await this.streakDue();
+      if (due === 'keep') return;
+      if (due) {
+        this.log(`Watch streak: watching ${due.displayName} for up to ${s.streak.minutes} min to keep your streak`);
+        this.session = null;
+        this.noProgressSince = null;
+        this.current = { channel: due, campaignId: null, gameId: due.gameId, gameName: due.gameName, idle: true,
+          streak: { login: due.login.toLowerCase(), broadcastId: due.broadcastId, until: Date.now() + s.streak.minutes * 60_000 } };
+        this.watchFails = 0;
+        return;
+      }
+    }
 
     // Keep the current channel if it still streams the best game.
     if (!s.forceIdle && top && this.current && !this.current.idle && (this.current.gameId === top.game.id || this.current.campaignId === top.id)) {
@@ -1164,7 +1514,7 @@ export class Miner {
     }
     let list;
     if (c.allowChannels.length) {
-      list = (await this.twitch.getStreams(c.allowChannels.slice(0, 60)))
+      list = (await this.twitch.getStreams(c.allowChannels.slice(0, 300)))
         .filter((st) => st.live && st.gameId === c.game.id)
         .sort((a, b) => b.viewers - a.viewers);
     } else {
@@ -1173,8 +1523,12 @@ export class Miner {
       list = await this.twitch.getDropsStreams(c.game.slug);
     }
     list = list.filter((st) => !this.badChannels.has(st.id) && (!st.gameId || st.gameId === c.game.id));
+    // Stay on the channel Twitch is already crediting (e.g. after a restart) instead of losing minutes to a switch.
+    const lw = this.store.lastWatch;
+    const stay = lw && Date.now() - lw.at < SWITCH_LAG_MS ? list.find((st) => st.login?.toLowerCase() === lw.login) : null;
     if (this.settings.preferSmall) list.sort((a, b) => (a.viewers || 0) - (b.viewers || 0));
     list = await this.followedFirst(await this.withoutBans(list.slice(0, 30)));
+    if (stay && list.includes(stay)) list = [stay, ...list.filter((x) => x !== stay)];
     const keep = (st) => { if (st) this.channelList = { gameId: c.game.id, game: c.game.name, channels: list.slice(0, 10) }; return st || null; };
     if (c.source === 'inventory') return keep(list[0]);
     // A drops-enabled channel may run a different campaign: confirm this one is offered.
@@ -1214,9 +1568,26 @@ export class Miner {
         return;
       }
       // Watching elsewhere: switching campaigns wouldn't help, so wait (the dashboard shows why).
+      // But a real viewer elsewhere makes the minutes go up. If they stay put, Twitch's session is
+      // just stuck on that channel: treat it like no progress and farm something else for a while.
+      if (other) {
+        const key = `${s.channel.name}|${s.dropID}`, m = this.elseMark, cur = s.currentMinutesWatched || 0;
+        if (!m || m.key !== key || cur > m.cur) this.elseMark = { key, cur, at: Date.now() };
+        else if (Date.now() - m.at > NO_PROGRESS_MS) {
+          this.log(`Twitch's drop session is stuck on ${other} at ${cur} min and isn't counting anywhere. Farming something else for an hour.`);
+          this.elseMark = null;
+          this.elsewhere = null;
+          other = null;
+          this.noProgressSince = Date.now() - NO_PROGRESS_MS - 1; // falls through to the skip below
+        }
+      } else this.elseMark = null;
       if (!other && Date.now() - this.noProgressSince > NO_PROGRESS_MS) {
-        this.log(`No drop progress on ${camp?.game.name || 'this campaign'} after 15 min (is your game account linked?). Skipping it for an hour.`);
+        const unlinked = camp && !camp.linked;
+        this.log(unlinked
+          ? `Twitch doesn't count minutes for ${camp.game.name} (${camp.name}) without a linked account. Skipping it for 6 hours.`
+          : `No drop progress on ${camp?.game.name || 'this campaign'} after 15 min (is your game account linked?). Skipping it for an hour.`);
         this.stalled.set(this.current.campaignId, Date.now());
+        if (unlinked) this.stallMs.set(this.current.campaignId, SKIP_GAME_MS);
         this.current = null;
         this.session = null;
         this.noProgressSince = null;
@@ -1230,11 +1601,23 @@ export class Miner {
     const key = `${this.current.campaignId}|${this.current.channel.login}|${s.dropID}`;
     const m = this.progressMark;
     if (!m || m.key !== key || cur > m.cur) {
+      if (m && m.key === key && cur > m.cur) this.stallCount.delete(this.current.campaignId); // it moves again
       this.progressMark = { key, cur, at: Date.now() };
-    } else if (Date.now() - m.at > NO_PROGRESS_MS) {
+    } else if (Date.now() - m.at > ((this.stallCount.get(this.current.campaignId) || 0) ? NO_PROGRESS_MS : CHANNEL_STALL_MS)) {
       const n = (this.stallCount.get(this.current.campaignId) || 0) + 1;
       this.stallCount.set(this.current.campaignId, n);
-      const ms = n > 1 ? SKIP_GAME_MS : STALL_MS;
+      if (n === 1) {
+        // Often the channel (a rerun, a stuck player), not the campaign: try another channel first.
+        this.log(`Twitch isn't adding minutes on ${this.current.channel.displayName} (stuck at ${cur} for ${Math.round(CHANNEL_STALL_MS / 60_000)} min); trying another channel`);
+        this.badChannels.set(this.current.channel.id, Date.now());
+        this.store.lastWatch = null;
+        this.current = null;
+        this.session = null;
+        this.progressMark = null;
+        this.needRefresh = true;
+        return;
+      }
+      const ms = n > 2 ? SKIP_GAME_MS : STALL_MS; // 1st: other channel, 2nd: 1 h, then 6 h
       this.stallMs.set(this.current.campaignId, ms);
       this.log(`Twitch says it counts ${camp?.name || 'this campaign'} on ${this.current.channel.displayName}, but the minutes stayed at ${cur} for ${Math.round(NO_PROGRESS_MS / 60_000)} min. Skipping it for ${ms / 3600_000} h.`);
       this.stalled.set(this.current.campaignId, Date.now());
@@ -1277,6 +1660,7 @@ export class Miner {
     drop ||= camp ? this.remainingDrops(camp)[0] : null;
     return {
       idle: !!this.current.idle,
+      streak: this.current.streak ? { until: this.current.streak.until } : null,
       channel: this.current.channel,
       game: camp?.game || { name: this.current.gameName || '' },
       image: camp?.image || null,
@@ -1342,8 +1726,9 @@ export class Miner {
     for (const c of this.campaigns) {
       for (const d of c.drops) {
         if (d.claimed || !d.claimId || d.cur < d.req) continue;
-        if (c.linked && (this.claimFails.get(d.id) || 0) < CLAIM_MANUAL_AFTER) continue;
-        out.push({ name: d.name, image: d.image, game: c.game.name, linked: c.linked, linkUrl: c.linkUrl });
+        const manual = this.claimModeOf(c) === 'manual';
+        if (c.linked && !manual && (this.claimFails.get(d.id) || 0) < CLAIM_MANUAL_AFTER) continue;
+        out.push({ name: d.name, image: d.image, game: c.game.name, linked: c.linked, linkUrl: c.linkUrl, byChoice: manual });
       }
     }
     return out;
@@ -1388,6 +1773,19 @@ export class Miner {
     if (!ch) return;
     const sameChannel = (id) => id != null && String(id) === String(ch.id);
     if (ev.kind === 'points') {
+      const g = ev.data.point_gain;
+      if (g?.reason_code === 'WATCH_STREAK') {
+        const l = ch.login.toLowerCase(), pts = g.total_points || 0;
+        this.log(`Watch streak bonus on ${ch.displayName}: +${pts} points`);
+        if (this.current.streak && sameChannel(g.channel_id ?? ev.data.channel_id ?? ch.id)) {
+          this.streakDone(this.current.streak, true, pts);
+          this.current = null;
+          this.needRefresh = true;
+          this.wake();
+        } else if (this.settings.streak?.channels.includes(l) && ch.broadcastId) {
+          this.streakDone({ login: l, broadcastId: ch.broadcastId }, true, pts); // got it while farming drops there
+        }
+      }
       const b = ev.data.balance;
       if (b && sameChannel(b.channel_id) && Number.isFinite(b.balance)) this.recordPoints(ch.login, b.balance, true);
       return;
@@ -1420,6 +1818,7 @@ export class Miner {
       if (!Number.isFinite(cur)) return;
       // Twitch counts minutes per campaign: move every drop of it by the same amount.
       const delta = cur - drop.cur;
+      if (delta > 0) this.stallCount.delete(camp.id); // it moves again
       for (const d of camp.drops) if (!d.claimed) d.cur = Math.max(0, Math.min(d.req, d.cur + delta));
       drop.cur = Math.min(drop.req, cur);
       if (this.current?.campaignId === camp.id) {
@@ -1622,10 +2021,10 @@ export class Miner {
 
   /** Settings and history, never the Twitch tokens. */
   backup() {
-    const { statusMessageId, discordBot, ...settings } = this.settings;
+    const { statusMessageId, discordBot, telegram, ...settings } = this.settings;
     return {
       app: 'drops-miner', version: 1, createdAt: new Date().toISOString(),
-      settings: { ...settings, discordBot: { ownerId: discordBot?.ownerId || '' } },
+      settings: { ...settings, discordBot: { ownerId: discordBot?.ownerId || '' }, telegram: { chatId: telegram?.chatId || '' } },
       bets: this.store.bets,
       claimed: this.store.claimed,
       stats: this.store.stats,
@@ -1707,7 +2106,9 @@ export class Miner {
     this.save();
     if (settings && b.settings && typeof b.settings === 'object') {
       const { running, statusMessageId, pointsGoals, ...rest } = b.settings;
-      if (rest.discordBot) rest.discordBot = { ownerId: rest.discordBot.ownerId || '' };
+      if (rest.discordBot?.ownerId) rest.discordBot = { ownerId: rest.discordBot.ownerId }; else delete rest.discordBot;
+      if (rest.telegram?.chatId) rest.telegram = { chatId: rest.telegram.chatId }; else delete rest.telegram;
+      if (rest.webhookUrl && !Discord.valid(rest.webhookUrl)) delete rest.webhookUrl;
       if (Array.isArray(pointsGoals)) rest.pointsGoals = pointsGoals;
       this.updateSettings(rest); // validates every field
       res.settings = true;
@@ -1762,7 +2163,7 @@ export class Miner {
       status: this.status,
       statusCode: this.statusCode,
       statusArg: this.statusArg,
-      settings: { ...this.settings, discordBot: { ownerId: this.settings.discordBot.ownerId, hasToken: !!this.settings.discordBot.token } },
+      settings: { ...this.settings, discordBot: { ownerId: this.settings.discordBot.ownerId, hasToken: !!this.settings.discordBot.token }, telegram: { chatId: this.settings.telegram.chatId, hasToken: !!this.settings.telegram.token } },
       watching: this.watchingInfo(),
       fullList: !!this.campaignList,
       avatars: Object.fromEntries([...this.avatars].filter(([, v]) => v)),
@@ -1779,6 +2180,11 @@ export class Miner {
           drops: c.drops.map((d) => ({ ...d, blacklisted: this.isBlacklisted(d) })),
         })),
       manualClaims: this.manualClaims(),
+      plan: this.plan || [],
+      streaks: this.store.streaks || {},
+      watchStreaks: this.store.watchStreaks || {},
+      gameSeen: this.store.gameSeen || {},
+      streakLive: this.streakLive || [],
       claimed: this.store.claimed,
       channelList: this.current && !this.current.idle ? this.channelList : null,
       points: this.store.points,

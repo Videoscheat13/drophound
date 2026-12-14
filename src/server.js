@@ -135,6 +135,10 @@ const server = http.createServer(async (req, res) => {
         case '/api/browser-login':
           try { await miner.setBrowserToken(body.token); } catch (e) { return send(res, 400, { error: e.message }); }
           return send(res, 200, { ok: true });
+        case '/api/test-telegram':
+          try { await miner.testTelegram(); } catch (e) { return send(res, 400, { error: e.message }); }
+          return send(res, 200, { ok: true });
+        case '/api/history-clear': return send(res, 200, { ok: true, removed: miner.clearHistory() });
         case '/api/browser-logout': await miner.browserSignOut(); return send(res, 200, { ok: true });
       }
     }
@@ -149,6 +153,7 @@ server.listen(PORT, () => console.log(`Dashboard on http://0.0.0.0:${PORT}`));
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, async () => {
     server.close();
+    try { miner.save(); } catch {}
     await miner.browser.stop();
     process.exit(0);
   });
