@@ -34,6 +34,7 @@ const BROWSER_FAILS = 3;                // tab crashes in a row before the whole
 const SWITCH_LAG_MS = 15 * 60_000;      // Twitch keeps crediting the previous channel for a while after a switch
 const PLAN_SWITCH_MS = 3 * 60_000;      // planner: time lost on each switch to a new campaign
 const PLAN_WARN_MS = 12 * 3600_000;     // planner: repeat a "won't make it" warning at most this often
+const PLAN_DETOUR_MIN = 60;             // planner: a campaign this short may go ahead of your list when no drop is lost by it
 const DROP_TYPES = ['item', 'badge', 'emote', 'other'];
 const BET_STRATEGIES = ['SMART', 'MOST_VOTED', 'HIGH_ODDS', 'PERCENTAGE', 'VALUE'];
 const typeOf = (distributionType) => ({ DIRECT_ENTITLEMENT: 'item', BADGE: 'badge', EMOTE: 'emote' }[distributionType] || 'other');
@@ -1197,13 +1198,17 @@ export class Miner {
         const done = start + left;
         if (done <= Math.min(end, endOf(d.endAt))) { ok++; fin = Math.max(fin, done); }
       }
-      // The miner keeps watching until every drop is done or the campaign ends.
-      at = Math.min(end, start + need);
+      // The miner keeps watching until every drop is done or the campaign ends
+      // (one that is over before its turn takes no time at all).
+      if (end > start) at = Math.min(end, start + need);
       return { c, start, finish: ok ? fin : null, ok, total: drops.length, need: Math.round(need / 60_000), next: at };
     });
   }
 
-  /** Moves a campaign that would miss drops earlier (within its own group) when that saves more drops overall. */
+  /**
+   * Moves a campaign that would miss drops earlier when that saves more drops overall: within its own group,
+   * or, if it is short, ahead of the group before it as long as no campaign there loses a drop.
+   */
   planOrder(list, from = Date.now()) {
     if (!this.settings.planner?.on || list.length < 2) return list;
     const after = !!this.settings.afterListCampaigns, n = this.settings.priority.length;
@@ -1213,13 +1218,18 @@ export class Miner {
     let best = score(order);
     for (const c of list) {
       const i = order.indexOf(c);
-      const me = this.simulate(order, from)[i];
+      const sim = this.simulate(order, from);
+      const me = sim[i];
       if (me.ok === me.total) continue;
+      const had = new Map(sim.map((x) => [x.c, x.ok]));
+      const noLoss = (o) => this.simulate(o, from).every((x) => x.c === c || x.ok >= had.get(x.c));
       let pick = null;
-      for (let j = i - 1; j >= 0 && band(order[j]) === band(c); j--) {
+      for (let j = i - 1; j >= 0; j--) {
+        const cross = band(order[j]) !== band(c);
+        if (cross && me.need > PLAN_DETOUR_MIN) break;
         const o = [...order.slice(0, j), c, ...order.slice(j, i), ...order.slice(i + 1)];
         const sc = score(o);
-        if (sc > best) { best = sc; pick = o; }
+        if (sc > best && (!cross || noLoss(o))) { best = sc; pick = o; }
       }
       if (pick) order = pick;
     }
@@ -1555,11 +1565,15 @@ export class Miner {
 
   async checkProgress() {
     const s = await this.twitch.getCurrentDrop(this.current.channel.id).catch(() => null);
-    const counting = s?.dropID && (s.channel?.name || '').toLowerCase() === this.current.channel.login.toLowerCase();
+    // Twitch can keep the session on a drop that is in no campaign it shows (an old or hidden one),
+    // with the minutes far past its goal. The minutes rise there but earn nothing: not progress.
+    const phantom = !!s?.dropID && (s.currentMinutesWatched || 0) > (s.requiredMinutesWatched || 0)
+      && !this.campaigns.some((c) => c.drops.some((d) => d.id === s.dropID && !d.claimed));
+    const counting = s?.dropID && !phantom && (s.channel?.name || '').toLowerCase() === this.current.channel.login.toLowerCase();
     const camp = this.campaigns.find((c) => c.id === this.current.campaignId);
     // Twitch credits drop minutes to one channel per account. If that is another channel, the
     // account is watching somewhere else (another device): the miner's minutes go there instead.
-    let other = s?.channel?.name && !counting ? s.channel.displayName || s.channel.name : null;
+    let other = s?.channel?.name && !counting && !phantom ? s.channel.displayName || s.channel.name : null;
     // Right after a switch Twitch keeps crediting the channel the miner just left: that's lag, not another device.
     if (other && Date.now() - (this.recentChannels.get(s.channel.name.toLowerCase()) || 0) < SWITCH_LAG_MS) other = null;
     if (other !== this.elsewhere) {
@@ -1570,7 +1584,7 @@ export class Miner {
       // Twitch isn't crediting this channel: account not linked, or the channel doesn't count.
       this.noProgressSince ||= Date.now();
       // A try only fails when the account isn't watching elsewhere; otherwise the test says nothing about linking.
-      if (camp?.probe && !other && Date.now() - this.noProgressSince > PROBE_MS) {
+      if (camp?.probe && !other && !phantom && Date.now() - this.noProgressSince > PROBE_MS) {
         this.store.linkProbe[camp.game.id] = { ok: false, at: Date.now() };
         this.log(`Twitch didn't count minutes for ${camp.game.name} after 10 min; your account is probably not linked. Skipping it for 24 h (link it on Twitch to farm it).`);
         camp.probe = false;
@@ -1597,11 +1611,13 @@ export class Miner {
       } else this.elseMark = null;
       if (!other && Date.now() - this.noProgressSince > NO_PROGRESS_MS) {
         const unlinked = camp && !camp.linked;
-        this.log(unlinked
+        this.log(phantom
+          ? `Twitch puts the minutes for ${camp?.name || 'this campaign'} (${camp?.game.name || '?'}) on a drop that isn't in any campaign (${s.currentMinutesWatched} of ${s.requiredMinutesWatched} min), so they don't count. Skipping it for 6 hours.`
+          : unlinked
           ? `Twitch doesn't count minutes for ${camp.game.name} (${camp.name}) without a linked account. Skipping it for 6 hours.`
           : `No drop progress on ${camp?.game.name || 'this campaign'} after 15 min (is your game account linked?). Skipping it for an hour.`);
         this.stalled.set(this.current.campaignId, Date.now());
-        if (unlinked) this.stallMs.set(this.current.campaignId, SKIP_GAME_MS);
+        if (unlinked || phantom) this.stallMs.set(this.current.campaignId, SKIP_GAME_MS);
         this.current = null;
         this.session = null;
         this.noProgressSince = null;
