@@ -2215,6 +2215,7 @@ export class Miner {
       },
       web: this.web,
       desktop: !!process.env.DH_DESKTOP,
+      update: this.update || null, // Windows app: a newer version is out
       activating: !!this.activating,
       browser: {
         running: this.browser.running,

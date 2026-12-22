@@ -2,7 +2,8 @@
 // keeping the PC awake while mining, and keeping the miner's browser window out of sight.
 // DropHound.exe starts it and talks to it over stdin/stdout, one line per message:
 //   in:  tip <text> | paused 0|1 | awake 0|1 | browser 0|1 | balloon <title>|<text> | lang da|en | quit
-//   out: open | pause | resume | quit
+//        update <version> (empty: none) | updateballoon <title>|<text> (a click on it sends update)
+//   out: open | pause | resume | update | quit
 // Built with the C# compiler that ships with Windows (.NET Framework 4).
 using System;
 using System.Collections.Generic;
@@ -36,10 +37,11 @@ class TrayApp : ApplicationContext
     readonly NotifyIcon icon = new NotifyIcon();
     readonly Control ui = new Control();
     readonly string exePath;
-    readonly ToolStripMenuItem openItem, pauseItem, autoItem, browserItem, quitItem;
+    readonly ToolStripMenuItem openItem, pauseItem, autoItem, browserItem, updateItem, quitItem;
     readonly System.Windows.Forms.Timer windowTimer = new System.Windows.Forms.Timer();
     readonly HashSet<IntPtr> tucked = new HashSet<IntPtr>();
-    bool paused, showBrowser, da = true;
+    bool paused, showBrowser, da = true, updateBalloon;
+    string update = "";
 
     public TrayApp(string iconPath, string exe)
     {
@@ -55,11 +57,14 @@ class TrayApp : ApplicationContext
         pauseItem = new ToolStripMenuItem("", null, (s, e) => Send(paused ? "resume" : "pause"));
         autoItem = new ToolStripMenuItem("", null, (s, e) => SetAutostart(!autoItem.Checked));
         browserItem = new ToolStripMenuItem("", null, (s, e) => { showBrowser = !showBrowser; TuckWindows(); Label(); });
+        updateItem = new ToolStripMenuItem("", null, (s, e) => Send("update"));
+        updateItem.Visible = false;
         quitItem = new ToolStripMenuItem("", null, (s, e) => Send("quit"));
-        menu.Items.AddRange(new ToolStripItem[] { openItem, pauseItem, new ToolStripSeparator(), autoItem, browserItem, new ToolStripSeparator(), quitItem });
+        menu.Items.AddRange(new ToolStripItem[] { openItem, updateItem, pauseItem, new ToolStripSeparator(), autoItem, browserItem, new ToolStripSeparator(), quitItem });
         menu.Opening += (s, e) => { autoItem.Checked = AutostartOn(); };
         icon.ContextMenuStrip = menu;
         icon.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) Send("open"); };
+        icon.BalloonTipClicked += (s, e) => { if (updateBalloon) Send("update"); };
         icon.Visible = true;
         Label();
 
@@ -77,6 +82,8 @@ class TrayApp : ApplicationContext
         pauseItem.Text = paused ? (da ? "Fortsæt mining" : "Resume mining") : (da ? "Sæt på pause" : "Pause mining");
         autoItem.Text = da ? "Start med Windows" : "Start with Windows";
         browserItem.Text = showBrowser ? (da ? "Skjul browservinduet" : "Hide the browser window") : (da ? "Vis browservinduet" : "Show the browser window");
+        updateItem.Text = (da ? "Hent version " : "Get version ") + update;
+        updateItem.Visible = update != "";
         quitItem.Text = da ? "Afslut" : "Quit";
     }
 
@@ -111,7 +118,10 @@ class TrayApp : ApplicationContext
             case "browser": // signing in: show the miner's browser, then hide it again
                 showBrowser = arg == "1"; TuckWindows(); Label();
                 break;
+            case "update": update = arg.Trim(); Label(); break;
             case "balloon":
+            case "updateballoon":
+                updateBalloon = cmd == "updateballoon";
                 var parts = arg.Split(new[] { '|' }, 2);
                 icon.ShowBalloonTip(5000, parts[0], parts.Length > 1 ? parts[1] : "", ToolTipIcon.None);
                 break;

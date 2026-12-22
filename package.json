@@ -1,6 +1,6 @@
 {
   "name": "drops-miner",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Self-hosted Twitch Drops miner with a web dashboard",
   "type": "module",
   "main": "src/server.js",

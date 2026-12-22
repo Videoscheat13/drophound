@@ -45,6 +45,7 @@ Prefer to mine on your own PC while it's on? **DropHound.exe** runs the same min
 - While mining, the PC doesn't go to sleep (the screen can still turn off). It only mines while the PC is on.
 - Signing in takes two steps: paste your `auth-token` (the dashboard has a step-by-step guide with pictures), then press **Log in with Twitch**. DropHound opens Twitch's activation page in its own browser with the code filled in; press **Activate** and **Authorize**.
 - Your data is in `%LOCALAPPDATA%\DropHound`, so a new DropHound.exe just replaces the old one.
+- Once a day it asks GitHub whether a newer version is out. If so, the icon and the dashboard tell you, with a link. It never downloads or replaces anything by itself.
 - Windows may warn the first time ("Windows protected your PC"), because the exe isn't code-signed: **More info → Run anyway**.
 - Don't run it on the same Twitch account as a server copy at the same time: pause one of them.
 
