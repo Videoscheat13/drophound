@@ -33,6 +33,7 @@ await esbuild.build({
   // Parts of Playwright that a Chromium launch never loads.
   external: ['chromium-bidi/*', 'electron'],
   nodePaths: [path.join(root, 'node_modules')],
+  define: { DH_VERSION: JSON.stringify(version) },
   logLevel: 'error',
 });
 

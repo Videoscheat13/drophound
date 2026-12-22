@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { spawn } from 'node:child_process';
+import { Updates } from './update.mjs';
 
 // Wrapped in a function: the exe runs this as CommonJS, which has no top-level await.
 async function main() {
@@ -116,6 +117,22 @@ async function main() {
     }
   }
 
+  // ---- a newer version on GitHub: told by the tray and the dashboard ----
+  const version = typeof DH_VERSION === 'string' ? DH_VERSION : JSON.parse(fs.readFileSync(path.join(devRoot, 'package.json'), 'utf8')).version;
+  const updates = new Updates({
+    current: version, file: path.join(DATA, 'update.json'), log: toLog,
+    onNew: (up) => {
+      const da = miner.settings.lang !== 'en';
+      toTray(`update ${up.version}`);
+      toTray(da ? `updateballoon DropHound ${up.version} er klar|Du har ${up.current}. Klik her for at hente den nye.` : `updateballoon DropHound ${up.version} is out|You have ${up.current}. Click here to get the new one.`);
+    },
+  });
+  Object.defineProperty(miner, 'update', { get: () => updates.available }); // for the dashboard
+  function openUpdate() {
+    const url = updates.available?.url;
+    if (url) spawn('rundll32.exe', ['url.dll,FileProtocolHandler', url], { detached: true, stdio: 'ignore' }).unref();
+  }
+
   // ---- the tray icon ----
   let tray = null, quitting = false;
   const toTray = (line) => { try { tray?.stdin.write(line.replace(/[\r\n]/g, ' ') + '\n'); } catch {} };
@@ -125,6 +142,7 @@ async function main() {
       if (cmd === 'open') openDashboard();
       else if (cmd === 'pause') miner.updateSettings({ running: false });
       else if (cmd === 'resume') miner.updateSettings({ running: true });
+      else if (cmd === 'update') openUpdate();
       else if (cmd === 'quit') quit();
     });
     tray.on('exit', () => { tray = null; if (!quitting) setTimeout(startTray, 3000); });
@@ -139,7 +157,7 @@ async function main() {
     const w = st.watching, s = st.settings;
     const game = w?.game?.name || '';
     const tip = w?.channel ? `DropHound · ${w.channel.displayName}${game ? ` · ${game}` : ''}` : `DropHound · ${st.status || ''}`;
-    const next = { tip, paused: s.running ? '0' : '1', awake: s.running && w?.channel ? '1' : '0', lang: s.lang === 'en' ? 'en' : 'da' };
+    const next = { tip, paused: s.running ? '0' : '1', awake: s.running && w?.channel ? '1' : '0', lang: s.lang === 'en' ? 'en' : 'da', update: updates.available?.version || '' };
     for (const [k, v] of Object.entries(next)) if (last[k] !== v) toTray(`${k} ${v}`);
     last = next;
   }
@@ -147,6 +165,7 @@ async function main() {
   // Login on the PC: the miner shows its browser while Twitch's activation page is open there.
   miner.desktop = (what) => toTray(what === 'showBrowser' ? 'browser 1' : what === 'hideBrowser' ? 'browser 0' : what);
   startTray();
+  updates.start();
 
   async function quit() {
     if (quitting) return;
