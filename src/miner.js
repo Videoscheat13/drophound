@@ -32,6 +32,10 @@ const STEP_LIMIT_MS = 10 * 60_000;      // one loop step taking longer than this
 const WATCH_CALL_MS = 2 * 60_000;       // the browser gets this long to report on the stream
 const BROWSER_FAILS = 3;                // tab crashes in a row before the whole browser is restarted
 const SWITCH_LAG_MS = 15 * 60_000;      // Twitch keeps crediting the previous channel for a while after a switch
+const PHANTOM_SKIP_H = [6, 24, 72];     // minutes going to a hidden drop: skip the campaign this long, longer each time
+const PHANTOM_FORGET_MS = 30 * 86_400_000; // ...and start over when it hasn't happened for this long
+const ELSEWHERE_MIN = 2;                // minutes another channel must gain before it counts as another device watching
+const ELSEWHERE_FRESH_MS = 3 * 60_000;  // ...and how recent a gain must be to hold off on giving up
 const PLAN_SWITCH_MS = 3 * 60_000;      // planner: time lost on each switch to a new campaign
 const PLAN_WARN_MS = 12 * 3600_000;     // planner: repeat a "won't make it" warning at most this often
 const PLAN_DETOUR_MIN = 60;             // planner: a campaign this short may go ahead of your list when no drop is lost by it
@@ -101,6 +105,8 @@ export class Miner {
     this.store.settings.notify = { gameDone: true, mentions: false, bets: false, goals: true, ...this.store.settings.notify };
     this.store.claimed ||= [];
     this.store.linkProbe ||= {};   // gameId -> { ok, at }: did Twitch count minutes for a tried game?
+    this.store.phantomSkips ||= {}; // campaignId -> { n, at }: times in a row its minutes went to a hidden drop
+    for (const [id, x] of Object.entries(this.store.phantomSkips)) if (Date.now() - x.at > PHANTOM_FORGET_MS) delete this.store.phantomSkips[id];
     this.store.stats ||= { days: {} };
     this.store.stats.totalClaimed ??= this.store.claimed.length;
     this.store.points ||= {};      // login -> { bal, at }
@@ -133,6 +139,7 @@ export class Miner {
     this.noProgressSince = null;
     this.progressMark = null;
     this.elsewhere = null;
+    this.elseMark = null;         // { channel, dropId, cur, gained, at }: is the session on another channel moving?
     this.pauseUntil = this.store.pauseUntil || null; // timed pause: resume at this time (kept across restarts)
     this.bans = new Map();        // channelId -> { permanent, until, at }: channels you're banned on
     this.nextTrigger = null;      // next campaign/drop start or end within the hour: refresh then
@@ -181,7 +188,8 @@ export class Miner {
   }
 
   save() {
-    this.store.stalled = Object.fromEntries([...(this.stalled || [])].map(([id, at]) => [id, [at, this.stallMs?.get(id) || STALL_MS]]));
+    // Not while the constructor is still loading: that would wipe the saved skips before they are read.
+    if (this.stallMs) this.store.stalled = Object.fromEntries([...this.stalled].map(([id, at]) => [id, [at, this.stallMs?.get(id) || STALL_MS]]));
     const days = this.store.stats?.days || {};
     const keep = Object.keys(days).sort().slice(-60);
     for (const d of Object.keys(days)) if (!keep.includes(d)) delete days[d];
@@ -1563,6 +1571,23 @@ export class Miner {
     return null;
   }
 
+  /** Follows a drop session on another channel (null: there is none). True while its minutes are going up. */
+  trackElsewhere(s) {
+    if (!s) { this.elseMark = null; return false; }
+    const channel = s.channel.name.toLowerCase(), cur = s.currentMinutesWatched || 0, m = this.elseMark;
+    if (!m || m.channel !== channel) this.elseMark = { channel, dropId: s.dropID, cur, gained: 0, at: Date.now() };
+    else if (m.dropId !== s.dropID) Object.assign(m, { dropId: s.dropID, cur, at: Date.now() }); // on to its next drop
+    else if (cur > m.cur) Object.assign(m, { gained: m.gained + cur - m.cur, cur, at: Date.now() });
+    return this.elseMark.gained > 0 && Date.now() - this.elseMark.at < ELSEWHERE_FRESH_MS;
+  }
+
+  /** How long to skip a campaign whose minutes go to a hidden drop: longer each time in a row. */
+  phantomSkipHours(id) {
+    const n = (this.store.phantomSkips[id]?.n || 0) + 1;
+    this.store.phantomSkips[id] = { n, at: Date.now() };
+    return PHANTOM_SKIP_H[Math.min(n, PHANTOM_SKIP_H.length) - 1];
+  }
+
   async checkProgress() {
     const s = await this.twitch.getCurrentDrop(this.current.channel.id).catch(() => null);
     // Twitch can keep the session on a drop that is in no campaign it shows (an old or hidden one),
@@ -1574,6 +1599,10 @@ export class Miner {
     // Twitch credits drop minutes to one channel per account. If that is another channel, the
     // account is watching somewhere else (another device): the miner's minutes go there instead.
     let other = s?.channel?.name && !counting && !phantom ? s.channel.displayName || s.channel.name : null;
+    // But after a switch Twitch also shows an old session (even hours old) until the first minute counts on the
+    // new channel. Only a session whose minutes go up means that somebody is really watching there.
+    const moving = this.trackElsewhere(other ? s : null);
+    if (this.elseMark && this.elseMark.gained < ELSEWHERE_MIN) other = null;
     // Right after a switch Twitch keeps crediting the channel the miner just left: that's lag, not another device.
     if (other && Date.now() - (this.recentChannels.get(s.channel.name.toLowerCase()) || 0) < SWITCH_LAG_MS) other = null;
     if (other !== this.elsewhere) {
@@ -1584,7 +1613,7 @@ export class Miner {
       // Twitch isn't crediting this channel: account not linked, or the channel doesn't count.
       this.noProgressSince ||= Date.now();
       // A try only fails when the account isn't watching elsewhere; otherwise the test says nothing about linking.
-      if (camp?.probe && !other && !phantom && Date.now() - this.noProgressSince > PROBE_MS) {
+      if (camp?.probe && !other && !moving && !phantom && Date.now() - this.noProgressSince > PROBE_MS) {
         this.store.linkProbe[camp.game.id] = { ok: false, at: Date.now() };
         this.log(`Twitch didn't count minutes for ${camp.game.name} after 10 min; your account is probably not linked. Skipping it for 24 h (link it on Twitch to farm it).`);
         camp.probe = false;
@@ -1599,25 +1628,24 @@ export class Miner {
       // But a real viewer elsewhere makes the minutes go up. If they stay put, Twitch's session is
       // just stuck on that channel: treat it like no progress and farm something else for a while.
       if (other) {
-        const key = `${s.channel.name}|${s.dropID}`, m = this.elseMark, cur = s.currentMinutesWatched || 0;
-        if (!m || m.key !== key || cur > m.cur) this.elseMark = { key, cur, at: Date.now() };
-        else if (Date.now() - m.at > NO_PROGRESS_MS) {
-          this.log(`Twitch's drop session is stuck on ${other} at ${cur} min and isn't counting anywhere. Farming something else for an hour.`);
+        if (Date.now() - this.elseMark.at > NO_PROGRESS_MS) {
+          this.log(`Twitch's drop session is stuck on ${other} at ${this.elseMark.cur} min and isn't counting anywhere. Farming something else for an hour.`);
           this.elseMark = null;
           this.elsewhere = null;
           other = null;
           this.noProgressSince = Date.now() - NO_PROGRESS_MS - 1; // falls through to the skip below
         }
-      } else this.elseMark = null;
-      if (!other && Date.now() - this.noProgressSince > NO_PROGRESS_MS) {
+      }
+      if (!other && !moving && Date.now() - this.noProgressSince > NO_PROGRESS_MS) {
         const unlinked = camp && !camp.linked;
+        const hours = phantom ? this.phantomSkipHours(this.current.campaignId) : 0;
         this.log(phantom
-          ? `Twitch puts the minutes for ${camp?.name || 'this campaign'} (${camp?.game.name || '?'}) on a drop that isn't in any campaign (${s.currentMinutesWatched} of ${s.requiredMinutesWatched} min), so they don't count. Skipping it for 6 hours.`
+          ? `Twitch puts the minutes for ${camp?.name || 'this campaign'} (${camp?.game.name || '?'}) on a drop that isn't in any campaign (${s.currentMinutesWatched} of ${s.requiredMinutesWatched} min), so they don't count. Skipping it for ${hours} hours.`
           : unlinked
           ? `Twitch doesn't count minutes for ${camp.game.name} (${camp.name}) without a linked account. Skipping it for 6 hours.`
           : `No drop progress on ${camp?.game.name || 'this campaign'} after 15 min (is your game account linked?). Skipping it for an hour.`);
         this.stalled.set(this.current.campaignId, Date.now());
-        if (unlinked || phantom) this.stallMs.set(this.current.campaignId, SKIP_GAME_MS);
+        this.stallMs.set(this.current.campaignId, phantom ? hours * 3600_000 : unlinked ? SKIP_GAME_MS : STALL_MS);
         this.current = null;
         this.session = null;
         this.noProgressSince = null;
@@ -1673,6 +1701,7 @@ export class Miner {
     for (const c of this.campaigns) {
       const d = c.drops.find((x) => x.id === s.dropID);
       if (!d) continue;
+      if (this.session.cur > d.cur) delete this.store.phantomSkips[c.id]; // it counts after all
       d.cur = Math.min(this.session.cur, d.req || this.session.cur);
       if (d.req && d.cur >= d.req) this.needRefresh = true; // claim on next tick
     }
@@ -1848,7 +1877,7 @@ export class Miner {
       if (!Number.isFinite(cur)) return;
       // Twitch counts minutes per campaign: move every drop of it by the same amount.
       const delta = cur - drop.cur;
-      if (delta > 0) this.stallCount.delete(camp.id); // it moves again
+      if (delta > 0) { this.stallCount.delete(camp.id); delete this.store.phantomSkips[camp.id]; } // it moves again
       for (const d of camp.drops) if (!d.claimed) d.cur = Math.max(0, Math.min(d.req, d.cur + delta));
       drop.cur = Math.min(drop.req, cur);
       if (this.current?.campaignId === camp.id) {
@@ -1856,6 +1885,7 @@ export class Miner {
         this.progressMark = { key: `${camp.id}|${ch.login}|${id}`, cur, at: Date.now() };
         this.session = { dropId: id, cur, req: drop.req, channel: ch.login.toLowerCase() };
         this.elsewhere = null;
+        this.elseMark = null;
       }
       if (drop.req && cur >= drop.req) { this.needRefresh = true; this.wake(); }
     } else if (type === 'drop-claim') {

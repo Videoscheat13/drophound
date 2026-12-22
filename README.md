@@ -100,7 +100,7 @@ The **Server browser** card shows a live screenshot of what the browser sees, wh
 - **Deadline planner:** works out when each campaign will be done and moves one earlier when that saves drops that would otherwise run out of time. The queue shows the expected finish time, or how many drops won't make it.
 - Remembers which games you have linked, so a new campaign for the same game isn't wrongly treated as *not linked*.
 - Campaigns marked **not linked** need your game account connected to Twitch first (use the link on the card). Twitch won't pay out rewards for them, so the miner skips them.
-- If Twitch isn't counting after 15 minutes, the miner skips that campaign for an hour and tries the next one.
+- If Twitch isn't counting after 15 minutes, the miner skips that campaign for an hour and tries the next one. If Twitch puts the minutes on a hidden drop that isn't in any campaign, the skip is 6 hours, then 24, then 72.
 - **Pause** stops the browser completely, which frees its RAM.
 
 ## Extras
