@@ -106,7 +106,7 @@ The **Server browser** card shows a live screenshot of what the browser sees, wh
 
 ## Extras
 
-- **Calendar:** a page with the planned order and a 14-day timeline of your campaigns.
+- **Calendar:** a page with the planned order and a 14-day timeline of your campaigns. Campaigns that can't be finished in time, or that Twitch isn't counting, are folded into one line at the bottom.
 - **Watch streak:** pick channels whose watch streak you want to keep. When one of them goes live, the miner pays a short visit (until Twitch gives the streak bonus, at most the minutes you set), then goes back to farming. Channels with a streak get a 🔥 badge.
 - **Tidy queue:** games where everything is claimed, or that have no campaign, are folded into one line at the bottom. An optional switch removes games that haven't had a campaign for a set number of days.
 - **Notifications** on Discord (webhook) and Telegram: claimed drops, new campaigns, problems, and drops that won't make their deadline.
