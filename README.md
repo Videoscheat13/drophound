@@ -101,6 +101,7 @@ The **Server browser** card shows a live screenshot of what the browser sees, wh
 - **Deadline planner:** works out when each campaign will be done and moves one earlier when that saves drops that would otherwise run out of time. The queue shows the expected finish time, or how many drops won't make it.
 - Remembers which games you have linked, so a new campaign for the same game isn't wrongly treated as *not linked*.
 - Campaigns marked **not linked** need your game account connected to Twitch first (use the link on the card). Twitch won't pay out rewards for them, so the miner skips them.
+- **Excluded games** match whole words: `NFL` excludes every game with NFL in its name, and a full name excludes that game (and longer names that contain it).
 - If Twitch isn't counting after 15 minutes, the miner skips that campaign for an hour and tries the next one. If Twitch puts the minutes on a hidden drop that isn't in any campaign, the skip is 6 hours, then 24, then 72.
 - **Pause** stops the browser completely, which frees its RAM.
 
@@ -110,7 +111,7 @@ The **Server browser** card shows a live screenshot of what the browser sees, wh
 - **Watch streak:** pick channels whose watch streak you want to keep. When one of them goes live, the miner pays a short visit (until Twitch gives the streak bonus, at most the minutes you set), then goes back to farming. Channels with a streak get a 🔥 badge.
 - **Tidy queue:** games where everything is claimed, or that have no campaign, are folded into one line at the bottom. An optional switch removes games that haven't had a campaign for a set number of days.
 - **Notifications** on Discord (webhook) and Telegram: claimed drops, new campaigns, problems, and drops that won't make their deadline.
-- Claim automatically, or per game or campaign by hand.
+- **Claiming:** a switch on the dashboard picks automatic or manual, with a **Claim now** button; it can also be set per game or campaign. If Twitch refuses to let the server browser claim ("failed integrity check"), the miner stops clicking, tells you, and tries again after 3 hours. Until then, claim the drops yourself on Twitch.
 
 ## Updating and troubleshooting
 

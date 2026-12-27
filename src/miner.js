@@ -13,6 +13,8 @@ const endOf = (s) => (Number.isFinite(t(s)) ? t(s) : Infinity);
 
 const WATCH_INTERVAL = 20_000;          // check on the server browser every 20 s
 const CLAIM_RETRY_MS = 10 * 60_000;     // wait before retrying a drop that didn't claim
+const CLAIM_REFUSED_MS = 3 * 3600_000;  // Twitch refused to let us claim: leave those drops alone this long
+const CLAIM_NOW_GAP_MS = 60_000;        // shortest time between two presses of "Claim now"
 const CLAIM_MANUAL_AFTER = 3;           // failed attempts before a drop is listed as "claim manually"
 const INVENTORY_INTERVAL = 5 * 60_000;  // re-read progress / campaigns
 const CAMPAIGN_LIST_INTERVAL = 30 * 60_000; // re-read the full campaign list via the browser
@@ -89,6 +91,12 @@ const DEFAULT_SETTINGS = {
 };
 const NESTED = ['notify', 'dropTypes', 'dailyWatch', 'schedule', 'bets', 'discordBot', 'telegram', 'claimModes', 'planner', 'streak', 'pruneDead'];
 
+const plainWords = (s) => String(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+/** True when `entry` is the game's name or whole words in it: "NFL" covers "Madden NFL 27", "Rust" doesn't cover "Trust". */
+export const gameMatches = (entry, name) => {
+  const e = plainWords(entry);
+  return e ? ` ${plainWords(name)} `.includes(` ${e} `) : String(entry).toLowerCase() === String(name).toLowerCase();
+};
 const strList = (v, max = 100) => (Array.isArray(v) ? v : String(v || '').split('\n'))
   .map((s) => String(s).trim()).filter(Boolean).slice(0, max);
 const today = () => new Date().toLocaleDateString('sv-SE'); // local YYYY-MM-DD
@@ -164,6 +172,9 @@ export class Miner {
     this.watchState = null;
     this.claimTried = new Map();  // dropId -> last attempt
     this.claimFails = new Map();  // dropId -> failed attempts
+    this.claimForce = false;      // "Claim now" was pressed: also try drops set to manual
+    this.claimBusy = false;
+    this.claimNowAt = 0;
     this.recorded = new Set();    // dropIds already added to the claim history
     this.doneCamps = new Set();   // campaigns already announced as fully claimed
     this.discord = new Discord({
@@ -251,6 +262,12 @@ export class Miner {
       s.ignoreCampaigns = p.ignoreCampaigns.slice(0, 200)
         .filter((c) => c && typeof c.id === 'string')
         .map((c) => ({ id: c.id.slice(0, 64), name: String(c.name || '').slice(0, 120), game: String(c.game || '').slice(0, 80) }));
+    }
+    if (p.autoClaim === true && s.autoClaim === false) { // switched back on: look at what is waiting right away
+      this.claimFails.clear();
+      this.claimTried.clear();
+      this.needRefresh = true;
+      this.wake();
     }
     for (const k of ['priorityOnly', 'fallbackAny', 'tryNew', 'autoChests', 'statusCard', 'forceIdle', 'preferSmall', 'preferFollowed', 'farmUnlinked', 'autoAddLinked', 'idleFollowed', 'claimMoments', 'autoClaim', 'afterListCampaigns']) {
       if (typeof p[k] === 'boolean') s[k] = p[k];
@@ -396,6 +413,18 @@ export class Miner {
     this.log('Checking for drops now');
     if (this.current?.idle) this.current = null;
     this.refreshNow();
+  }
+
+  /** The dashboard's "Claim now": one attempt at everything that is earned, also what is set to manual. */
+  claimNow() {
+    if (!this.settings.running || !this.inSchedule() || this.web.status !== 'ok') return { ok: false, why: 'paused' };
+    if (!this.readyToClaim(true).length) return { ok: false, why: 'none' };
+    if (this.claimBusy || this.claimForce || Date.now() - this.claimNowAt < CLAIM_NOW_GAP_MS) return { ok: false, why: 'soon' };
+    this.claimNowAt = Date.now();
+    this.claimForce = true;
+    this.needRefresh = true;
+    this.wake();
+    return { ok: true };
   }
 
   async testWebhook() { await this.discord.test(); }
@@ -772,11 +801,11 @@ export class Miner {
   /** Puts games with a linked, active campaign at the end of the priority list. */
   addLinkedGames() {
     const s = this.settings;
-    const have = new Set([...s.priority, ...s.excludeGames].map((g) => g.toLowerCase()));
+    const have = new Set(s.priority.map((g) => g.toLowerCase()));
     const add = [];
     for (const c of this.campaigns) {
       if (!c.linked || !this.isActive(c) || !this.remainingDrops(c).length || have.has(c.game.name.toLowerCase())) continue;
-      if (this.settings.ignoreCampaigns.some((x) => x.id === c.id)) continue;
+      if (this.isExcluded(c)) continue;
       have.add(c.game.name.toLowerCase());
       add.push(c.game.name);
     }
@@ -787,8 +816,7 @@ export class Miner {
   }
 
   isExcluded(c) {
-    const games = this.settings.excludeGames.map((g) => g.toLowerCase());
-    return games.includes(c.game.name.toLowerCase()) || this.settings.ignoreCampaigns.some((x) => x.id === c.id);
+    return this.settings.excludeGames.some((g) => gameMatches(g, c.game.name)) || this.settings.ignoreCampaigns.some((x) => x.id === c.id);
   }
 
   /**
@@ -805,7 +833,7 @@ export class Miner {
       for (const c of [...dashCampaigns].sort((a, b) => t(a.endAt) - t(b.endAt))) {
         const name = c.game.displayName || c.game.name;
         if (c.status === 'ACTIVE' && c.self?.isAccountConnected && t(c.endAt) > now &&
-            !s.excludeGames.some((g) => g.toLowerCase() === name.toLowerCase()) &&
+            !s.excludeGames.some((g) => gameMatches(g, name)) &&
             !names.some((n) => n.toLowerCase() === name.toLowerCase())) names.push(name);
         if (names.length >= s.priority.length + 15) break;
       }
@@ -1344,26 +1372,43 @@ export class Miner {
    * ignores claims sent straight to its API), then re-reads the inventory to confirm.
    */
   async claimReady() {
+    const force = this.claimForce;
+    this.claimForce = false;
+    const ready = this.readyToClaim(force);
+    if (!ready.length) return;
+    this.claimBusy = true;
+    try { await this.claimThese(ready, force); } finally { this.claimBusy = false; }
+  }
+
+  /** Earned drops to press Claim for now. `force`: also manual ones and ones that failed before. */
+  readyToClaim(force = false) {
     const now = Date.now();
     const ready = [];
+    const refused = new Set(!force && now < (this.store.claimRefused?.until || 0) ? this.store.claimRefused.ids : []);
     for (const c of this.campaigns) {
       if (!c.linked && !c.noLink) continue; // game rewards need a linked account to claim (farmUnlinked only watches)
-      if (this.claimModeOf(c) === 'manual') continue;          // you claim these yourself
+      if (!force && this.claimModeOf(c) === 'manual') continue; // you claim these yourself
       for (const d of c.drops) {
         if (d.claimed || !d.claimId || d.cur < d.req) continue;
+        if (force) { ready.push({ c, d }); continue; }
+        if (refused.has(d.id)) continue;
         if (now - (this.claimTried.get(d.id) || 0) < CLAIM_RETRY_MS) continue;
         if ((this.claimFails.get(d.id) || 0) >= CLAIM_MANUAL_AFTER) continue;
         ready.push({ c, d });
       }
     }
-    if (!ready.length) return;
+    return ready;
+  }
+
+  async claimThese(ready, force) {
+    const now = Date.now();
     for (const r of ready) this.claimTried.set(r.d.id, now);
 
-    let clicked = 0;
+    let clicked = 0, rejected = 0;
     try {
       // Only these drops: a campaign set to "claim myself" or an unlinked game must not be claimed along with them.
-      const keep = this.campaigns.some((c) => (this.claimModeOf(c) === 'manual' || (!c.linked && !c.noLink)) && c.drops.some((d) => !d.claimed && d.claimId && d.cur >= d.req));
-      clicked = await this.browser.claimAll(ready.map((r) => r.d.name.split(', ')[0]), keep);
+      const keep = this.campaigns.some((c) => ((!force && this.claimModeOf(c) === 'manual') || (!c.linked && !c.noLink)) && c.drops.some((d) => !d.claimed && d.claimId && d.cur >= d.req));
+      ({ clicked, rejected } = await this.browser.claimAll(ready.map((r) => r.d.name.split(', ')[0]), keep));
     } catch (e) {
       this.log(`Claiming failed: ${e.message}`);
     }
@@ -1371,6 +1416,20 @@ export class Miner {
       await sleep(3000);
       await this.refresh();
     }
+    if (rejected) {
+      // Twitch refused the claim itself. Pressing on doesn't help, so these wait; drops that finish later still get one try.
+      const old = this.store.claimRefused;
+      const going = old && now < old.until && !force;
+      const until = going ? old.until : now + CLAIM_REFUSED_MS;
+      const left = ready.filter(({ d }) => !this.recorded.has(d.id)).map(({ d }) => d.id);
+      this.store.claimRefused = { at: now, until, ids: [...new Set([...(going ? old.ids : []), ...left])].slice(-500) };
+      const msg = `Twitch refused to let the miner claim your drops (failed integrity check). ${left.length} earned drops are waiting. Claim them yourself on https://www.twitch.tv/drops/inventory; the miner tries again at ${new Date(until).toLocaleTimeString('sv-SE').slice(0, 5)}`;
+      this.log(msg);
+      this.discord.problem('claim', msg);
+      this.save();
+      return;
+    }
+    if (clicked) delete this.store.claimRefused;
     for (const { c, d } of ready) {
       const fresh = this.campaigns.find((x) => x.id === c.id)?.drops.find((x) => x.id === d.id);
       if (clicked && (fresh?.claimed || this.recorded.has(d.id))) {
@@ -1716,7 +1775,9 @@ export class Miner {
     if (this.session && !this.current.idle) {
       for (const c of this.campaigns) drop ||= c.drops.find((d) => d.id === this.session.dropId);
     }
-    drop ||= camp ? this.remainingDrops(camp)[0] : null;
+    // Twitch can keep showing a finished drop for a while; show the one being worked on instead.
+    const next = camp ? this.remainingDrops(camp)[0] : null;
+    if (!drop || (next && (drop.claimed || (drop.req && drop.cur >= drop.req)))) drop = next;
     return {
       idle: !!this.current.idle,
       streak: this.current.streak ? { until: this.current.streak.until } : null,
@@ -1786,7 +1847,7 @@ export class Miner {
       for (const d of c.drops) {
         if (d.claimed || !d.claimId || d.cur < d.req) continue;
         const manual = this.claimModeOf(c) === 'manual';
-        if (c.linked && !manual && (this.claimFails.get(d.id) || 0) < CLAIM_MANUAL_AFTER) continue;
+        if (c.linked && !manual && !this.store.claimRefused?.ids.includes(d.id) && (this.claimFails.get(d.id) || 0) < CLAIM_MANUAL_AFTER) continue;
         out.push({ name: d.name, image: d.image, game: c.game.name, linked: c.linked, linkUrl: c.linkUrl, byChoice: manual });
       }
     }
@@ -2243,6 +2304,7 @@ export class Miner {
           drops: c.drops.map((d) => ({ ...d, blacklisted: this.isBlacklisted(d) })),
         })),
       manualClaims: this.manualClaims(),
+      claim: { waiting: this.readyToClaim(true).length, busy: this.claimBusy || this.claimForce, refusedAt: this.store.claimRefused?.at || null, until: this.store.claimRefused?.until || null },
       plan: this.plan || [],
       streaks: this.store.streaks || {},
       watchStreaks: this.store.watchStreaks || {},
