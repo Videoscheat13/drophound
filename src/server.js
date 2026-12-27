@@ -147,6 +147,7 @@ const server = http.createServer(async (req, res) => {
           try { miner.updateSettings(body); } catch (e) { return send(res, 400, { error: e.message }); }
           return send(res, 200, { ok: true });
         case '/api/refresh': miner.refreshNow(); return send(res, 200, { ok: true });
+        case '/api/claim-now': return send(res, 200, miner.claimNow());
         case '/api/check-now': miner.checkNow(); return send(res, 200, { ok: true });
         case '/api/skip': return send(res, 200, { ok: miner.skipCurrentGame() });
         case '/api/pause': return send(res, 200, { ok: miner.pauseFor(body.until === 'midnight' ? 'midnight' : Number(body.minutes) || 0) });

@@ -358,11 +358,19 @@ export class Browser {
     }
   }
 
-  /** Opens the drops inventory in a second tab and presses every "Claim Now" button. */
+  /**
+   * Opens the drops inventory in a second tab and presses the "Claim Now" buttons.
+   * Returns { clicked, rejected }; stops once Twitch has refused a few (more clicking doesn't help).
+   */
   async claimAll(names = [], keepOthers = false) {
     await this.start();
     const page = await this.ctx.newPage();
     let clicked = 0;
+    let rejected = 0;
+    page.on('response', async (res) => {
+      if (!res.url().startsWith('https://gql.twitch.tv/')) return;
+      try { if (claimRefused(await res.json())) rejected++; } catch {}
+    });
     try {
       await page.goto('https://www.twitch.tv/drops/inventory', { waitUntil: 'domcontentloaded', timeout: 60_000 });
       await page.getByRole('button', { name: /claim now/i }).first().waitFor({ timeout: 20_000 }).catch(() => {});
@@ -381,9 +389,9 @@ export class Browser {
         return n;
       }, names.map((x) => String(x).toLowerCase())).catch(() => 0);
       // No card matched (Twitch shows another name): claim everything, unless some must stay unclaimed.
-      if (!marked && keepOthers) return 0;
+      if (!marked && keepOthers) return { clicked, rejected };
       const buttons = marked ? page.locator('button[data-dh-claim]') : page.getByRole('button', { name: /claim now/i });
-      for (let i = 0; i < 20; i++) {
+      for (let i = 0; i < 20 && rejected < MAX_REFUSED; i++) {
         const btn = buttons.first();
         if (!(await btn.isVisible().catch(() => false))) break;
         await btn.click({ timeout: 5000 });
@@ -395,8 +403,15 @@ export class Browser {
       await page.close().catch(() => {});
       await this.page?.bringToFront().catch(() => {}); // a background tab stops counting on Twitch
     }
-    return clicked;
+    return { clicked, rejected };
   }
+}
+
+const MAX_REFUSED = 2;
+/** True when Twitch's own page got a "failed integrity check" back for a claim. */
+export function claimRefused(json) {
+  return [].concat(json).some((x) => /ClaimDropRewards/i.test(x?.extensions?.operationName || '') &&
+    (x.errors || []).some((e) => e?.extensions?.code === 'IntegrityCheckFailed' || /integrity/i.test(e?.message || '')));
 }
 
 /** Turns a PubSub or Hermes websocket frame into [{ topic, type, data }]. */
